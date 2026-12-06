@@ -64,7 +64,7 @@
     { c: [1, 1, 1, '0*', '금지'], when: { S: 1, R: 1, [qref]: 1 } }
   ];
   G.addCircuit({
-    id: 'c05-5.4', settle: false, ch: '05', fig: '5.4', plan: 'p5, 5.4', title: 'SR latch (cross-coupled NOR)', page: '필기본 05 p5~7, 교과서 5.4',
+    id: 'c05-5.4', settle: false, ch: '05', fig: '5.4', plan: 'p5, 5.4', title: 'SR latch (cross-coupled NOR)', page: '필기본 05 p5~7',
     parts: [
       I('S', 100, 90), I('R', 100, 210),
       g('NOR', 'g1', 220, 100, { label: '①', labelAt: [-4, 5] }), g('NOR', 'g2', 220, 200, { label: '②', labelAt: [-4, 5] }),
