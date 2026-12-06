@@ -1,0 +1,356 @@
+/* 부품 정의: 핀 위치(회전 전 로컬 좌표), 그림(SVG), 동작(eval)
+ * 좌표 단위는 px, 격자 10. 게이트는 중심 (0,0) 기준, 오른쪽을 향함. */
+(function (G) {
+  'use strict';
+  const { V0, V1, VX, VZ, AND, OR, NOT, XOR, RESOLVE, norm } = G.L;
+  const P = {};
+
+  const esc = s => String(s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 라벨 표기: Q' → 윗줄, _n → 첨자. 간단 표기법: "~Q" = Q bar, "Q_0" = Q 아래첨자 0
+  function label(s) {
+    s = String(s);
+    let out = '', i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '~' && i + 1 < s.length) { out += `<tspan text-decoration="overline">${esc(s[i + 1])}</tspan>`; i += 2; continue; }
+      if (c === '_' && i + 1 < s.length) {
+        let j = i + 1, sub = '';
+        if (s[j] === '{') { j++; while (j < s.length && s[j] !== '}') sub += s[j++]; j++; } else { sub = s[j]; j++; }
+        out += `<tspan class="sub" dy="4">${esc(sub)}</tspan><tspan dy="-4">​</tspan>`; i = j; continue;
+      }
+      out += esc(c); i++;
+    }
+    return out;
+  }
+  G.svgLabel = label;
+
+  const gateH = n => Math.max(40, 20 * n);
+  const inY = (i, n) => (i - (n - 1) / 2) * 20;
+
+  /* ---------- 게이트 ---------- */
+  function gateType(kind, fn, bubble) {
+    return {
+      kind: 'gate', delay: 1,
+      pins(p) {
+        const n = p.n || 2, a = [];
+        for (let i = 0; i < n; i++) a.push({ name: 'i' + i, lx: -30, ly: inY(i, n), dir: 'in' });
+        a.push({ name: 'y', lx: 30, ly: 0, dir: 'out' });
+        return a;
+      },
+      bbox(p) { const h = gateH(p.n || 2); return [-30, -h / 2, 60, h]; },
+      draw(p) {
+        const n = p.n || 2, h = gateH(n), hh = h / 2;
+        let s = '';
+        const stubEnd = (kind === 'or' || kind === 'xor') ? -12 : -20;
+        for (let i = 0; i < n; i++) { const y = inY(i, n); s += `<line class="stub" x1="-30" y1="${y}" x2="${stubEnd}" y2="${y}"/>`; }
+        if (kind === 'and') s += `<path class="body" d="M-20,${-hh} L0,${-hh} A20,${hh} 0 0 1 0,${hh} L-20,${hh} Z"/>`;
+        else {
+          s += `<path class="body" d="M-20,${-hh} Q5,${-hh} 20,0 Q5,${hh} -20,${hh} Q-8,0 -20,${-hh} Z"/>`;
+          if (kind === 'xor') s += `<path class="body nofill" d="M-26,${-hh} Q-14,0 -26,${hh}"/>`;
+        }
+        if (bubble) s += `<circle class="body" cx="24" cy="0" r="4"/><line class="stub" x1="28" y1="0" x2="30" y2="0"/>`;
+        else s += `<line class="stub" x1="20" y1="0" x2="30" y2="0"/>`;
+        return s;
+      },
+      eval(p, inp) {
+        const n = p.n || 2, vs = [];
+        for (let i = 0; i < n; i++) vs.push(inp('i' + i));
+        let v = fn(vs);
+        if (bubble) v = NOT(v);
+        return { out: { y: v } };
+      }
+    };
+  }
+  P.AND = gateType('and', AND, false);
+  P.NAND = gateType('and', AND, true);
+  P.OR = gateType('or', OR, false);
+  P.NOR = gateType('or', OR, true);
+  P.XOR = gateType('xor', XOR, false);
+  P.XNOR = gateType('xor', XOR, true);
+
+  function bufType(inv) {
+    return {
+      kind: 'gate', delay: 1,
+      pins() { return [{ name: 'a', lx: -25, ly: 0, dir: 'in' }, { name: 'y', lx: 25, ly: 0, dir: 'out' }]; },
+      bbox() { return [-25, -15, 50, 30]; },
+      draw() {
+        let s = `<line class="stub" x1="-25" y1="0" x2="-15" y2="0"/><path class="body" d="M-15,-14 L13,0 L-15,14 Z"/>`;
+        s += inv ? `<circle class="body" cx="17" cy="0" r="4"/><line class="stub" x1="21" y1="0" x2="25" y2="0"/>`
+          : `<line class="stub" x1="13" y1="0" x2="25" y2="0"/>`;
+        return s;
+      },
+      eval(p, inp) { const a = inp('a'); return { out: { y: inv ? NOT(a) : norm(a) } }; }
+    };
+  }
+  P.NOT = bufType(true);
+  P.BUF = bufType(false);
+
+  /* tri-state: a 입력, e 제어. inv = 출력 반전, enLow = 제어가 0일 때 켜짐 */
+  P.TRI = {
+    kind: 'gate', delay: 1,
+    pins(p) { return [{ name: 'a', lx: -25, ly: 0, dir: 'in' }, { name: 'e', lx: 0, ly: p.eBottom ? 25 : -25, dir: 'in' }, { name: 'y', lx: 25, ly: 0, dir: 'out' }]; },
+    bbox() { return [-25, -25, 50, 50]; },
+    draw(p) {
+      const ey = p.eBottom ? 1 : -1;
+      let s = `<line class="stub" x1="-25" y1="0" x2="-15" y2="0"/><path class="body" d="M-15,-14 L13,0 L-15,14 Z"/>`;
+      s += p.enLow ? `<line class="stub" x1="0" y1="${25 * ey}" x2="0" y2="${15 * ey}"/><circle class="body" cx="0" cy="${11 * ey}" r="4"/>`
+        : `<line class="stub" x1="0" y1="${25 * ey}" x2="0" y2="${7 * ey}"/>`;
+      s += p.inv ? `<circle class="body" cx="17" cy="0" r="4"/><line class="stub" x1="21" y1="0" x2="25" y2="0"/>`
+        : `<line class="stub" x1="13" y1="0" x2="25" y2="0"/>`;
+      return s;
+    },
+    eval(p, inp) {
+      let e = norm(inp('e')); if (p.enLow && e !== VX) e = e ? V0 : V1;
+      const a = inp('a');
+      if (e === V0) return { out: { y: VZ } };
+      if (e === VX) return { out: { y: VX } };
+      return { out: { y: p.inv ? NOT(a) : norm(a) } };
+    }
+  };
+
+  /* ---------- 입출력 ---------- */
+  P.IN = {
+    kind: 'io', delay: 0, clickable: true,
+    pins() { return [{ name: 'y', lx: 20, ly: 0, dir: 'out' }]; },
+    bbox(p) { return [-40 - (p.label ? 8 * String(p.label).length : 0), -12, 60 + (p.label ? 8 * String(p.label).length : 0), 24]; },
+    init(p) { return { v: p.init === undefined ? V0 : p.init }; },
+    draw(p, st) {
+      const v = st ? st.v : V0;
+      return `<rect class="inbox v${v}" x="-14" y="-11" width="28" height="22" rx="2"/>` +
+        `<text class="inval" x="0" y="5" text-anchor="middle">${G.L.str(v)}</text>` +
+        `<line class="stub" x1="14" y1="0" x2="20" y2="0"/>` +
+        (p.label ? `<text class="plabel" x="-19" y="5" text-anchor="end">${label(p.label)}</text>` : '');
+    },
+    eval(p, inp, st) { return { out: { y: st.v }, st }; }
+  };
+  P.CLK = Object.assign({}, P.IN, {
+    isClock: true,
+    draw(p, st) {
+      const v = st ? st.v : V0;
+      return `<rect class="inbox clk v${v}" x="-14" y="-11" width="28" height="22" rx="2"/>` +
+        `<path class="clkglyph" d="M-9,4 h4 v-8 h6 v8 h4"/>` +
+        `<line class="stub" x1="14" y1="0" x2="20" y2="0"/>` +
+        (p.label ? `<text class="plabel" x="-19" y="5" text-anchor="end">${label(p.label)}</text>` : '');
+    }
+  });
+  P.CONST = {
+    kind: 'io', delay: 0,
+    pins() { return [{ name: 'y', lx: 10, ly: 0, dir: 'out' }]; },
+    bbox() { return [-12, -10, 22, 20]; },
+    draw(p) { return `<text class="plabel" x="0" y="5" text-anchor="end">${p.v ? '1' : '0'}</text><line class="stub" x1="2" y1="0" x2="10" y2="0"/>`; },
+    eval(p) { return { out: { y: p.v ? V1 : V0 } }; }
+  };
+  P.OUT = {
+    kind: 'io', delay: 0,
+    pins() { return [{ name: 'a', lx: -18, ly: 0, dir: 'in' }]; },
+    bbox(p) { return [-18, -12, 36 + (p.label ? 9 * String(p.label).length : 0), 24]; },
+    draw(p, st, val) {
+      return `<line class="stub" x1="-18" y1="0" x2="-9" y2="0"/><circle class="led v${val === undefined ? 0 : val}" cx="0" cy="0" r="9"/>` +
+        (p.label ? `<text class="plabel" x="14" y="5">${label(p.label)}</text>` : '');
+    },
+    eval() { return { out: {} }; }
+  };
+  /* 버스 등 여러 드라이버가 만나는 점. 입력 핀은 연결 순서대로 자동 생성 */
+  P.NET = {
+    kind: 'net', delay: 0,
+    pins(p) { const a = [{ name: 'y', lx: 0, ly: 0, dir: 'out' }]; for (let i = 0; i < (p.n || 0); i++) a.push({ name: 'i' + i, lx: 0, ly: 0, dir: 'in' }); return a; },
+    bbox() { return [-4, -4, 8, 8]; },
+    draw() { return `<circle class="dot" cx="0" cy="0" r="3"/>`; },
+    eval(p, inp) { const vs = []; for (let i = 0; i < (p.n || 0); i++) vs.push(inp('i' + i)); const r = RESOLVE(vs); return { out: { y: r.v }, conflict: r.conflict }; }
+  };
+  P.TEXT = {
+    kind: 'deco', delay: 0, pins() { return []; }, bbox(p) { return [0, -12, 8 * String(p.text).length, 16]; },
+    draw(p) { return `<text class="note ${p.cls || ''}" x="0" y="0" text-anchor="${p.anchor || 'start'}">${label(p.text)}</text>`; },
+    eval() { return { out: {} }; }
+  };
+  P.FRAME = {
+    kind: 'deco', delay: 0, pins() { return []; }, bbox(p) { return [0, 0, p.w, p.h]; },
+    draw(p) { return `<rect class="frame" x="0" y="0" width="${p.w}" height="${p.h}"/>` + (p.text ? `<text class="note" x="6" y="-5">${label(p.text)}</text>` : ''); },
+    eval() { return { out: {} }; }
+  };
+
+  /* ---------- 블록(동작 수준) ---------- */
+  // 블록 공통: 직사각형, 핀 목록 [{name, side:'L'|'R'|'T'|'B', at(위치 px), dir, text, clk, bubble}]
+  function box(spec) {
+    return Object.assign({
+      kind: 'block', delay: 1,
+      pins(p) {
+        const w = this.w(p), h = this.h(p);
+        return this.pinSpec(p).map(q => {
+          const o = { name: q.name, dir: q.dir };
+          const ext = q.bubble ? 18 : 10;
+          if (q.side === 'L') { o.lx = -w / 2 - ext; o.ly = -h / 2 + q.at; }
+          if (q.side === 'R') { o.lx = w / 2 + ext; o.ly = -h / 2 + q.at; }
+          if (q.side === 'T') { o.lx = -w / 2 + q.at; o.ly = -h / 2 - ext; }
+          if (q.side === 'B') { o.lx = -w / 2 + q.at; o.ly = h / 2 + ext; }
+          return o;
+        });
+      },
+      bbox(p) { const w = this.w(p), h = this.h(p); return [-w / 2 - 20, -h / 2 - 20, w + 40, h + 40]; },
+      draw(p) {
+        const w = this.w(p), h = this.h(p), L = -w / 2, T = -h / 2;
+        let s = `<rect class="body" x="${L}" y="${T}" width="${w}" height="${h}"/>`;
+        for (const q of this.pinSpec(p)) {
+          const ext = q.bubble ? 18 : 10;
+          let x1, y1, x2, y2, tx, ty, anc = 'start', bx, by;
+          if (q.side === 'L') { x1 = L - ext; x2 = L; y1 = y2 = T + q.at; tx = L + (q.clk ? 12 : 4); ty = y1 + 4; bx = L - 4; by = y1; }
+          if (q.side === 'R') { x1 = L + w; x2 = L + w + ext; y1 = y2 = T + q.at; tx = L + w - 4; ty = y1 + 4; anc = 'end'; bx = L + w + 4; by = y1; }
+          if (q.side === 'T') { y1 = T - ext; y2 = T; x1 = x2 = L + q.at; tx = x1; ty = T + 12; anc = 'middle'; bx = x1; by = T - 4; }
+          if (q.side === 'B') { y1 = T + h; y2 = T + h + ext; x1 = x2 = L + q.at; tx = x1; ty = T + h - 4; anc = 'middle'; bx = x1; by = T + h + 4; }
+          if (q.bubble) {
+            if (q.side === 'L') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${L - 8}" y2="${y1}"/>`; }
+            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y1}"/>`; }
+            else if (q.side === 'T') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x1}" y2="${T - 8}"/>`; }
+            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x1}" y2="${y2}"/>`; }
+            s += `<circle class="body" cx="${bx}" cy="${by}" r="4"/>`;
+          } else s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          if (q.clk) s += `<path class="body nofill" d="M${L},${y1 - 6} L${L + 8},${y1} L${L},${y1 + 6}"/>`;
+          if (q.text !== '') s += `<text class="pinlabel" x="${tx}" y="${ty}" text-anchor="${anc}">${label(q.text !== undefined ? q.text : q.name)}</text>`;
+        }
+        if (this.title) { const t = this.title(p); if (t) s += `<text class="blocktitle" x="0" y="${T + h / 2 + 4}" text-anchor="middle">${label(t)}</text>`; }
+        return s;
+      }
+    }, spec);
+  }
+
+  // 입력 둘 중 X가 있으면 0/1을 모두 넣어 보고, 결과가 하나로 같을 때만 그 값
+  function either(a, b, f) {
+    const as = a === VX ? [V0, V1] : [a], bs = b === VX ? [V0, V1] : [b];
+    const r = new Set(); for (const x of as) for (const y of bs) r.add(f(x, y));
+    return r.size === 1 ? [...r][0] : VX;
+  }
+  // 플립플롭 공통 동작
+  function ffCommon(p, inp, st, ctx, nextQ) {
+    const t = ctx.t;
+    st = Object.assign({}, st);
+    const c = norm(inp('C'));
+    const pos = !p.neg;
+    let edge = false;
+    if (st.lastC !== undefined) edge = pos ? (st.lastC === V0 && c === V1) : (st.lastC === V1 && c === V0);
+    // 데이터 변화 시점 기록(setup/hold 판정용)
+    const dsig = p.dataPins ? p.dataPins.map(n => norm(inp(n)).join('') : '';
+    if (st.lastD !== undefined && dsig !== st.lastD) st.lastDchg = t;
+    let q = st.q;
+    if (st.meta > 0) { st.meta--; if (st.meta === 0) q = ((t * 2654435761) >>> 16) & 1; }
+    if (edge) {
+      let nq = nextQ(q);
+      if (p.tsu && st.lastDchg !== undefined && t - st.lastDchg < p.tsu) { nq = VX; st.meta = p.meta || 3; }
+      q = nq; st.lastEdge = t;
+    } else if (p.th && st.lastEdge !== undefined && st.lastDchg === t && t - st.lastEdge < p.th) {
+      q = VX; st.meta = p.meta || 3;
+    }
+    // 비동기 clear/preset (active-low)
+    const hasClr = p.clr, hasPre = p.pre;
+    const clr = hasClr ? norm(inp('CLRn')) : V1, pre = hasPre ? norm(inp('PREn')) : V1;
+    // X인 제어 입력은 0과 1 두 경우를 모두 따져서, 결과가 같을 때만 값을 정한다
+    const outcome = (cl, pr) => (cl === V0 && pr === V0) ? VX : cl === V0 ? V0 : pr === V0 ? V1 : q;
+    const cs = clr === VX ? [V0, V1] : [clr], ps = pre === VX ? [V0, V1] : [pre];
+    const res = new Set(); for (const a of cs) for (const b of ps) res.add(outcome(a, b));
+    const nq = res.size === 1 ? [...res][0] : VX;
+    if (nq !== q || clr === V0 || pre === V0) st.meta = 0;
+    q = nq;
+    st.q = q; st.lastC = c; st.lastD = dsig;
+    return { out: { Q: q, Qn: NOT(q) }, st };
+  }
+
+  function ffBox(cfg) {
+    return box({
+      w: () => 50, h: () => 60,
+      init(p) { return { q: p.init === undefined ? VX : p.init }; },
+      pinSpec(p) {
+        const a = cfg.ins(p).slice();
+        a.push({ name: 'Q', side: 'R', at: 15, dir: 'out' });
+        if (!p.noQn) a.push({ name: 'Qn', side: 'R', at: 45, dir: 'out', text: '~Q' });
+        if (p.clr) a.push({ name: 'CLRn', side: 'B', at: 25, dir: 'in', text: '', bubble: true });
+        if (p.pre) a.push({ name: 'PREn', side: 'T', at: 25, dir: 'in', text: '', bubble: true });
+        return a;
+      },
+      title: () => '',
+      eval(p, inp, st, ctx) {
+        const pp = Object.assign({ dataPins: cfg.data }, p);
+        return ffCommon(pp, inp, st, ctx, q => cfg.next(inp, q));
+      }
+    });
+  }
+  const clkPin = p => ({ name: 'C', side: 'L', at: 45, dir: 'in', clk: true, text: '', bubble: !!p.neg });
+  P.DFF = ffBox({ data: ['D'], ins: p => [{ name: 'D', side: 'L', at: 15, dir: 'in' }, clkPin(p)], next: inp => norm(inp('D')) });
+  P.TFF = ffBox({ data: ['T'], ins: p => [{ name: 'T', side: 'L', at: 15, dir: 'in' }, clkPin(p)],
+    next: (inp, q) => { const t = norm(inp('T')); if (t === VX || q === VX) return t === V0 ? q : VX; return t ? NOT(q) : q; } });
+  P.JKFF = box(Object.assign({}, ffBox({ data: ['J', 'K'], ins: () => [], next: () => 0 }), {
+    h: () => 70,
+    pinSpec(p) {
+      const a = [{ name: 'J', side: 'L', at: 15, dir: 'in' }, { name: 'C', side: 'L', at: 35, dir: 'in', clk: true, text: '', bubble: !!p.neg }, { name: 'K', side: 'L', at: 55, dir: 'in' },
+        { name: 'Q', side: 'R', at: 15, dir: 'out' }];
+      if (!p.noQn) a.push({ name: 'Qn', side: 'R', at: 55, dir: 'out', text: '~Q' });
+      if (p.clr) a.push({ name: 'CLRn', side: 'B', at: 25, dir: 'in', text: '', bubble: true });
+      if (p.pre) a.push({ name: 'PREn', side: 'T', at: 25, dir: 'in', text: '', bubble: true });
+      return a;
+    },
+    eval(p, inp, st, ctx) {
+      const pp = Object.assign({ dataPins: ['J', 'K'] }, p);
+      return ffCommon(pp, inp, st, ctx, q => {
+        const j = norm(inp('J')), k = norm(inp('K'));
+        return either(j, k, (a, b) => (!a && !b) ? q : (!a && b) ? V0 : (a && !b) ? V1 : NOT(q));
+      });
+    }
+  }));
+  P.SRFF = box(Object.assign({}, P.JKFF, {
+    pinSpec(p) { return P.JKFF.pinSpec(p).map(q => q.name === 'J' ? Object.assign({}, q, { name: 'S' }) : q.name === 'K' ? Object.assign({}, q, { name: 'R' }) : q); },
+    eval(p, inp, st, ctx) {
+      const pp = Object.assign({ dataPins: ['S', 'R'] }, p);
+      return ffCommon(pp, inp, st, ctx, q => {
+        const s = norm(inp('S')), r = norm(inp('R'));
+        return either(s, r, (a, b) => (!a && !b) ? q : (!a && b) ? V0 : (a && !b) ? V1 : VX);
+      });
+    }
+  }));
+  // 동작 수준 gated D latch (5.10 비교용)
+  P.DLATCH = box({
+    w: () => 50, h: () => 60,
+    init(p) { return { q: p.init === undefined ? VX : p.init }; },
+    pinSpec(p) {
+      const a = [{ name: 'D', side: 'L', at: 15, dir: 'in' }, { name: 'C', side: 'L', at: 45, dir: 'in', text: 'Clk' }, { name: 'Q', side: 'R', at: 15, dir: 'out' }];
+      if (!p.noQn) a.push({ name: 'Qn', side: 'R', at: 45, dir: 'out', text: '~Q' });
+      return a;
+    },
+    eval(p, inp, st) {
+      st = Object.assign({}, st);
+      const c = norm(inp('C')), d = norm(inp('D'));
+      if (c === V1) st.q = d; else if (c === VX && st.q !== d) st.q = VX;
+      return { out: { Q: st.q, Qn: NOT(st.q) }, st };
+    }
+  });
+
+  /* n비트 카운터 블록(병렬 로드, enable): 5.25, 5.27용 */
+  P.COUNTER = box({
+    w: () => 70, h: p => 30 + 20 * (p.bits || 3) + 40,
+    init(p) { return { q: p.initQ === undefined ? 0 : p.initQ, x: p.initQ === undefined }; },
+    pinSpec(p) {
+      const n = p.bits || 3, a = [{ name: 'En', side: 'L', at: 15, dir: 'in', text: 'Enable' }];
+      for (let i = 0; i < n; i++) a.push({ name: 'D' + i, side: 'L', at: 35 + 20 * i, dir: 'in', text: 'D_' + i });
+      a.push({ name: 'L', side: 'L', at: 35 + 20 * n, dir: 'in', text: 'Load' });
+      a.push({ name: 'C', side: 'L', at: 55 + 20 * n, dir: 'in', clk: true, text: '' });
+      for (let i = 0; i < n; i++) a.push({ name: 'Q' + i, side: 'R', at: 35 + 20 * i, dir: 'out', text: 'Q_' + i });
+      return a;
+    },
+    eval(p, inp, st, ctx) {
+      st = Object.assign({}, st);
+      const n = p.bits || 3, c = norm(inp('C'));
+      if (st.lastC === V0 && c === V1) {
+        const ld = norm(inp('L')), en = norm(inp('En'));
+        if (ld === V1) {
+          let q = 0, x = false; for (let i = 0; i < n; i++) { const d = norm(inp('D' + i)); if (d === VX) x = true; else q |= d << i; }
+          st.q = q; st.x = x;
+        } else if (ld === VX) st.x = true;
+        else if (en === V1 && !st.x) st.q = (st.q + 1) % (1 << n);
+        else if (en === VX) st.x = true;
+      }
+      st.lastC = c;
+      const out = {}; for (let i = 0; i < n; i++) out['Q' + i] = st.x ? VX : ((st.q >> i) & 1);
+      return { out, st };
+    }
+  });
+
+  P._esc = esc;
+  G.PARTS = P;
+})(window);
