@@ -5,7 +5,11 @@
   const { V0, V1, VX, VZ, AND, OR, NOT, XOR, RESOLVE, norm } = G.L;
   const P = {};
 
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // HTML 특수문자 바꾸기. 큰따옴표 문자는 코드에 직접 쓰지 않고 문자 코드(34)로 만든다(업로드 도구가 따옴표를 바꿔 버리는 문제 회피)
+  const DQ = String.fromCharCode(34);
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', [DQ]: '&quot;' };
+  const ESC_RE = new RegExp('[&<>' + DQ + ']', 'g');
+  const esc = s => String(s).replace(ESC_RE, c => ESC_MAP[c]);
   // 라벨 표기: Q' → 윗줄, _n → 첨자. 간단 표기법: "~Q" = Q bar, "Q_0" = Q 아래첨자 0
   function label(s) {
     s = String(s);
