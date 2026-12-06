@@ -211,3 +211,11 @@ body.narrow .ctitle .pg { display: none; }
 .wrow { display: flex; width: max-content; }
 .wlabels { position: sticky; left: 0; z-index: 2; background: #fff; border-right: 1px solid #e6e1d6; flex: none; }
 .wplot { margin-left: -86px; }
+
+/* 키가 낮은 휴대폰(가로 모드 등): 회로 칸 최소 높이를 줄이고, 넘치면 전체를 스크롤 */
+@media (max-width: 900px) and (max-height: 700px) {
+  body.narrow { grid-template-rows: 40px auto minmax(140px, 1fr) 34px var(--sheeth, 34vh); }
+}
+@media (max-width: 900px) and (max-height: 520px) {
+  body.narrow { height: auto; min-height: 100dvh; overflow: auto; grid-template-rows: 40px auto 300px 34px 70vh; }
+}

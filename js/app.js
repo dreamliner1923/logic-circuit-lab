@@ -35,7 +35,14 @@
   }
 
   /* ---------- 회로 불러오기 ---------- */
+  const memoTimer = { t: null, pending: null };
+  function flushMemo() {
+    clearTimeout(memoTimer.t);
+    const p = memoTimer.pending; memoTimer.pending = null;
+    if (p) { if (!G.Store.setMemo(p.id, p.text)) toast('메모 저장 실패: 브라우저 저장 공간을 확인하세요'); buildList(); }
+  }
   function load(id, keepView) {
+    flushMemo();
     const d = G.CIRCUITS.find(c => c.id === id) || G.CIRCUITS[0];
     def = d;
     try { sim = new G.Sim(d); }
@@ -211,9 +218,9 @@
       const o = {}; for (const p of inputParts()) o[p.id] = s.st[p.id].v; return o;
     });
     const inputs = timeline[timeline.length - 1];
-    G.Store.addPreset(def.id, { name, inputs, t: sim.t, timeline, auto: sim.auto, at: Date.now() });
+    const ok = G.Store.addPreset(def.id, { name, inputs, t: sim.t, timeline, auto: sim.auto, at: Date.now() });
     $('#presetName').value = '';
-    renderPresets(); buildList(); toast('저장했습니다');
+    renderPresets(); buildList(); toast(ok ? '저장했습니다' : '저장 실패: 브라우저 저장 공간이 부족합니다');
   }
   function loadPreset(i) {
     const p = G.Store.presets(def.id)[i]; if (!p) return;
@@ -268,8 +275,11 @@
       sim.setInput(b.dataset.in, +b.dataset.v); statusMsg = ''; renderAll();
     });
     // 메모 자동 저장
-    let mt;
-    $('#memo').addEventListener('input', () => { clearTimeout(mt); mt = setTimeout(() => { G.Store.setMemo(def.id, $('#memo').value); buildList(); }, 400); });
+    $('#memo').addEventListener('input', () => {
+      const id = def.id, text = $('#memo').value;
+      clearTimeout(memoTimer.t); memoTimer.pending = { id, text };
+      memoTimer.t = setTimeout(flushMemo, 400);
+    });
     $('#presetAdd').addEventListener('click', addPreset);
     $('#presetName').addEventListener('keydown', e => { if (e.key === 'Enter') addPreset(); });
     $('#presets').addEventListener('click', e => {
@@ -286,7 +296,14 @@
     });
     $('#impFile').addEventListener('change', e => {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then(t => { G.Store.importJSON(t, true); buildList(); load(def.id, true); toast('가져와서 합쳤습니다'); }).catch(err => toast('가져오기 실패: ' + err.message));
+      f.text().then(t => {
+        flushMemo();
+        G.Store.importJSON(t, true);
+        $('#memo').value = G.Store.memo(def.id);
+        $('#starBtn').classList.toggle('on', G.Store.isStar(def.id));
+        $('#starBtn').textContent = G.Store.isStar(def.id) ? '북마크됨' : '북마크';
+        buildList(); renderPresets(); toast('가져와서 합쳤습니다');
+      }).catch(err => toast('가져오기 실패: ' + err.message));
       e.target.value = '';
     });
     // 탭(좁은 화면)
@@ -367,7 +384,7 @@
       if (pts.size === 0) start = null;
     };
     svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', end);
+    svg.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (pts.size === 0) start = null; });
     svg.addEventListener('wheel', e => {
       e.preventDefault();
       const [cx, cy] = toSvg(e.clientX, e.clientY);
@@ -393,10 +410,11 @@
   function bindKeys() {
     document.addEventListener('keydown', e => {
       const tag = (e.target.tagName || '').toLowerCase();
-      if (tag === 'textarea' || (tag === 'input' && e.target.type !== 'checkbox')) {
+      if (tag === 'textarea' || tag === 'select' || (tag === 'input' && e.target.type !== 'checkbox')) {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
+      if (tag === 'input' && (e.key === ' ' || e.key === 'Enter')) return;  // 체크박스는 Space로 켜고 끄기
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       let handled = true;
@@ -434,6 +452,7 @@
 
   /* ---------- 시작 ---------- */
   function start() {
+    document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('.modal')) b.blur(); });
     layoutMode();
     bind();
     const want = location.hash.slice(1) || G.Store.ui('last');
