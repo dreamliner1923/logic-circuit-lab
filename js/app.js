@@ -64,6 +64,10 @@
       sim.history[0] = sim.snap();
     }
     $('#memo').value = G.Store.memo(d.id);
+    const hasFsm = sim.parts.some(p => p.type === 'FSM');
+    $('#viewSel').style.display = hasFsm ? '' : 'none';
+    viewMode = hasFsm && document.body.classList.contains('narrow') ? 'circ' : 'all';
+    $$('#viewSel button').forEach(b => b.classList.toggle('on', b.dataset.view === viewMode));
     statusMsg = '';
     buildInfo(); buildList(); renderPresets();
     if (!keepView) fit();
@@ -106,6 +110,11 @@
       h += `<div class="inrow"><span class="key">${i < 9 ? i + 1 : ''}</span><span class="nm">${G.svgLabel ? labelHTML(p.label || p.id) : esc(p.label || p.id)}${p.T.isClock ? ' <small>클럭</small>' : ''}</span>` +
         `<button class="bit${v === V0 ? ' on' : ''}" data-in="${p.id}" data-v="0">0</button><button class="bit${v === V1 ? ' on' : ''}" data-in="${p.id}" data-v="1">1</button></div>`;
     });
+    if (def.seq) {
+      const on = sim.seqState && sim.seqState.on;
+      h += `<label class="seqrow"><input type="checkbox" id="seqChk"${on ? ' checked' : ''}> ${esc(def.seqLabel || '정해진 순서로 입력 자동')}</label>`;
+      if (on) h += `<p class="tnote">클럭 상승 에지 바로 다음 단계에 다음 값이 들어갑니다. 켜고 끄면 처음부터 다시 시작합니다.</p>`;
+    }
     $('#inputs').innerHTML = h || '<p class="empty">입력 없음 (초기값만으로 동작)</p>';
   }
   function labelHTML(s) {
@@ -158,8 +167,26 @@
     if (!vb) return;
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   }
+  // 보기 범위: 'all' 전체, 'circ' 회로만, 'fsm' 상태도만
+  let viewMode = 'all';
+  function regionBounds(mode) {
+    const fsm = sim.parts.filter(p => p.type === 'FSM');
+    if (mode === 'all' || !fsm.length) return G.Render.bounds(sim);
+    if (mode === 'fsm') {
+      const p = fsm[0], [bx, by, bw, bh] = p.T.bbox(p);
+      return [p.x + bx - 50, p.y + by - 20, bw + 100, bh + 50];
+    }
+    // 회로만: 상태도 부품을 뺀 경계
+    const keep = sim.parts; sim.parts = keep.filter(p => p.type !== 'FSM');
+    const b = G.Render.bounds(sim); sim.parts = keep; return b;
+  }
+  function setView(mode) {
+    viewMode = mode;
+    $$('#viewSel button').forEach(b => b.classList.toggle('on', b.dataset.view === mode));
+    fit();
+  }
   function fit() {
-    const [x, y, w, h] = G.Render.bounds(sim);
+    const [x, y, w, h] = regionBounds(viewMode);
     const el = $('#canvasWrap');
     const W = el.clientWidth || 800, H = el.clientHeight || 500;
     const sc = Math.max(w / W, h / H);
@@ -281,9 +308,18 @@
     $('#zin').addEventListener('click', () => zoom(0.8));
     $('#zout').addEventListener('click', () => zoom(1.25));
     $('#zfit').addEventListener('click', fit);
+    $('#viewSel').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
     $('#showVals').addEventListener('change', renderAll);
     $('#wzin').addEventListener('click', () => { wavePx = Math.min(60, wavePx + 4); G.Store.ui('wavePx', wavePx); renderWave(); });
     $('#wzout').addEventListener('click', () => { wavePx = Math.max(4, wavePx - 4); G.Store.ui('wavePx', wavePx); renderWave(); });
+    $('#inputs').addEventListener('change', e => {
+      if (e.target.id !== 'seqChk') return;
+      const auto = sim.auto ? Object.assign({}, sim.auto) : null;
+      sim.setSeq(e.target.checked);
+      if (auto) { sim.auto = auto; sim.history[0] = sim.snap(); }
+      statusMsg = e.target.checked ? '자동 입력 켬: 처음부터 다시 시작' : '자동 입력 끔: 처음부터 다시 시작';
+      renderAll();
+    });
     $('#inputs').addEventListener('click', e => {
       const b = e.target.closest('.bit'); if (!b) return;
       sim.setInput(b.dataset.in, +b.dataset.v); statusMsg = ''; renderAll();

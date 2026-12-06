@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 const {Sim,CIRCUITS,Render,Wave,L}=ctx;
 let fail=0;
@@ -22,7 +22,7 @@ s.setInput('S',0); s.setInput('R',0); console.log('both->0',JSON.stringify(s.run
 s=get('c05-p4'); console.log('p4',JSON.stringify(s.runToStable()));
 // D latch & MS FF
 s=get('c05-p11'); s.setInput('Clk',1); s.setInput('D',1); console.log('Dlatch',JSON.stringify(s.runToStable()),str(s.sig('Lq.y')));
-s=get('c05-5.9'); s.setInput('D',1); s.setInput('Clock',1); s.runToStable(); console.log('MS clk1 Qm,Qs',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
+s=get('c05-5.9'); s.setInput('D',1); s.setInput('Clock',1); console.log('MS clk1 Qm,Qs',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
 s.setInput('Clock',0); s.runToStable(); console.log('MS clk0',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
 s=get('c05-5.11'); s.setInput('D',1); s.runToStable(); s.setInput('Clock',1); s.runToStable(); console.log('5.11 Q',str(s.sig('g5.y')));
 s.setInput('D',0); s.runToStable(); console.log('5.11 D->0 while clk1 Q',str(s.sig('g5.y')));
@@ -33,4 +33,16 @@ console.log('5.20',seq('c05-5.20',['f0.Q','f1.Q','f2.Q'],110));
 console.log('5.21',seq('c05-5.21',['f0.Q','f1.Q','f2.Q','f3.Q'],200));
 console.log('5.25',seq('c05-5.25',['cnt.Q0','cnt.Q1','cnt.Q2'],110));
 console.log('5.26',seq('c05-5.26',['f0.Q','f1.Q','f2.Q'],110));
+
+// ---- 06-1: 클럭 주기마다(다음 상승 에지 직전) 출력 표본 ----
+function cycles(id, ref, n, seqOn){ const d=CIRCUITS.find(c=>c.id===id); const s=new Sim(d); if(seqOn!==undefined) s.setSeq(seqOn); s.auto={on:true,half:6};
+  const out=[]; for(let i=0;i<n;i++){ const target=6+i*12-1; while(s.t<target) s.step(); out.push(str(s.sig(ref))); } return out.join(''); }
+const st3 = id => cycles(id,'az.y',13,true);
+console.log('6.75 z', st3('c06-6.75')); console.log('6.77 z', st3('c06-6.77')); console.log('6.79 z', st3('c06-6.79'));
+console.log('6.8  z', cycles('c06-6.8','mf2.Q',11), '(교과서 6.2: 00000100110)');
+console.log('6.26 z', cycles('c06-6.26','az.y',11), '(교과서 6.22: 00001001100)');
+console.log('mm  Moore', cycles('c06-mm','mf2.Q',11), 'Mealy', cycles('c06-mm','ez.y',11));
+console.log('6.17 z', cycles('c06-6.17','f2.Q',11)); console.log('6.20 z', cycles('c06-6.20','f3.Q',11));
+{ const d=CIRCUITS.find(c=>c.id==='c06-6.15'); const s=new Sim(d); s.setSeq(true); s.auto={on:true,half:6}; const o=[];
+  for(let i=0;i<11;i++){ const tg=6+i*12-1; while(s.t<tg) s.step(); o.push(''+s.sig('f2.Q')+s.sig('f1.Q')); } console.log('6.15 states', o.join(' ')); }
 process.exit(fail);
