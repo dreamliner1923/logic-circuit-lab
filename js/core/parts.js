@@ -5,7 +5,7 @@
   const { V0, V1, VX, VZ, AND, OR, NOT, XOR, RESOLVE, norm } = G.L;
   const P = {};
 
-  const esc = s => String(s).replace(/[&<>" ]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));
   // 라벨 표기: Q' → 윗줄, _n → 첨자. 간단 표기법: "~Q" = Q bar, "Q_0" = Q 아래첨자 0
   function label(s) {
     s = String(s);
