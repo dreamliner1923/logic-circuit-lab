@@ -279,9 +279,9 @@
           if (q.side === 'B') { y1 = T + h; y2 = T + h + ext; x1 = x2 = L + q.at; tx = x1; ty = T + h - 4; anc = 'middle'; bx = x1; by = T + h + 4; }
           if (q.bubble) {
             if (q.side === 'L') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${L - 8}" y2="${y1}"/>`; }
-            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }
+            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y1}"/>`; }
             else if (q.side === 'T') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x1}" y2="${T - 8}"/>`; }
-            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x2}" y2="${y2}"/>`; }
+            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x1}" y2="${y2}"/>`; }
             s += `<circle class="body" cx="${bx}" cy="${by}" r="4"/>`;
           } else s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
           if (q.clk) s += `<path class="body nofill" d="M${L},${y1 - 6} L${L + 8},${y1} L${L},${y1 + 6}"/>`;
