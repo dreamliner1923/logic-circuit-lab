@@ -75,6 +75,10 @@
         }
       }
       if (this.def.autoClock) this.auto = Object.assign({}, this.def.autoClock); else this.auto = null;
+      // 입력 순서 재생(그림 6.2처럼 클럭 에지 직후마다 입력 값을 넣는다)
+      const seqOn = this.seqState ? this.seqState.on : !!(this.def.seq && this.def.seqOn);
+      this.seqState = { on: seqOn, idx: 0, arm: false };
+      if (this.def.seq && seqOn) this.applySeq();
       this.settleZero();
       // 플립플롭의 이전 클럭 값을 현재 값으로 맞춰 둔다(시작하자마자 가짜 에지가 생기지 않게)
       for (const p of this.delayed) {
@@ -138,10 +142,11 @@
     }
 
     snap() {
-      return { t: this.t, out: Object.assign({}, this.out), st: deep(this.st), auto: deep(this.auto), changed: [...(this.lastChanged || [])] };
+      return { t: this.t, out: Object.assign({}, this.out), st: deep(this.st), auto: deep(this.auto), seq: deep(this.seqState), changed: [...(this.lastChanged || [])] };
     }
     restore(s) {
       this.t = s.t; this.out = Object.assign({}, s.out); this.st = deep(s.st); this.auto = deep(s.auto);
+      if (s.seq) this.seqState = deep(s.seq);
       this.lastChanged = new Set(s.changed);
       this.settleZero();
       this.computePending();
@@ -159,6 +164,10 @@
         for (const [pin, v] of Object.entries(r.out)) this.out[p.id + '.' + pin] = v;
       }
       this.t++;
+      // 클럭 상승 에지 다음 단계에 순서대로 입력 넣기
+      if (this.seqState && this.seqState.arm) { this.seqState.arm = false; this.applySeq(); }
+      const clkPart = this.parts.find(p => p.T.isClock);
+      const clkBefore = clkPart ? this.st[clkPart.id].v : null;
       // 자동 클럭
       if (this.auto && this.auto.on) {
         const half = this.auto.half;
@@ -166,6 +175,7 @@
           const s = this.st[p.id]; s.v = s.v === V1 ? V0 : V1;
         }
       }
+      if (clkPart && this.seqState && this.seqState.on && clkBefore === V0 && this.st[clkPart.id].v === V1) this.seqState.arm = true;
       this.settleZero();
       this.lastChanged = new Set(Object.keys(this.out).filter(k => before[k] !== this.out[k]));
       this.computePending();
@@ -181,6 +191,11 @@
       if (!p || !p.T.clickable) return;
       const s = this.st[id];
       if (s.v === v) return;
+      // 직접 클럭을 올리면 다음 단계에 입력 순서를 넘긴다. 한 단계도 안 가고 다시 내리면(FF가 에지를 못 봄) 취소
+      if (p.T.isClock && this.seqState && this.seqState.on) {
+        if (s.v === V0 && v === V1) { this.seqState.arm = true; this.seqState.armT = this.t; }
+        else if (s.v === V1 && v === V0 && this.seqState.arm && this.seqState.armT === this.t) this.seqState.arm = false;
+      }
       s.v = v;
       const before = Object.assign({}, this.out);
       this.settleZero();
@@ -192,6 +207,20 @@
     inputValue(id) { const s = this.st[id]; return s ? s.v : undefined; }
 
     isStable() { return this.pending.size === 0; }
+
+    applySeq() {
+      const q = this.def.seq; if (!q) return;
+      const i = this.seqState.idx;
+      for (const [id, arr] of Object.entries(q)) {
+        if (i < arr.length && this.st[id]) this.st[id].v = arr[i];
+      }
+      this.seqState.idx = i + 1;
+    }
+    setSeq(on) {
+      if (!this.def.seq) return;
+      this.seqState = { on, idx: 0, arm: false };
+      this.reset();
+    }
 
     // 진동 판정용 상태: 시각 기록(lastDchg, lastEdge)은 계속 커지므로 뺀다
     stateKey() {

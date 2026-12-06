@@ -18,6 +18,7 @@
   }
   function fmt(probe, n) {
     if (n === null) return 'X';
+    if (probe.names) return probe.names[n] !== undefined ? probe.names[n] : String(n);
     if (probe.fmt === 'bin') return n.toString(2).padStart(probe.bits.length, '0');
     if (probe.fmt === 'hex') return n.toString(16).toUpperCase();
     return String(n);

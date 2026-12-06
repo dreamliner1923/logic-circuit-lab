@@ -67,7 +67,8 @@
       const click = T.clickable ? ' clickable' : '';
       const conf = p.type === 'NET' && sim.conflict[p.id] ? ' conflict' : '';
       const rot = p.rot ? ` rotate(${p.rot})` : '';
-      parts += `<g class="part ${T.kind}${pend}${click}${conf}" data-part="${p.id}" transform="translate(${p.x},${p.y})${rot}">${T.draw(p, st, val)}</g>`;
+      const body = T.drawFsm ? T.drawFsm(p, sim) : T.draw(p, st, val);
+      parts += `<g class="part ${T.kind}${pend}${click}${conf}" data-part="${p.id}" transform="translate(${p.x},${p.y})${rot}">${body}</g>`;
       if (p.label && T.kind !== 'io' && !p.hideLabel) {
         const [lx, ly] = p.labelAt || [0, -((T.bbox(p)[3]) / 2) - 6];
         parts += `<text class="plabel small" x="${p.x + lx}" y="${p.y + ly}" text-anchor="middle">${G.svgLabel(p.label)}</text>`;
@@ -85,7 +86,9 @@
         }
       }
     }
-    return `<g class="wires">${wires}</g><g class="parts">${parts}</g><g class="marks">${marks}</g><g class="vals">${vals}</g><g class="hits">${hits}</g>`;
+    const defs = `<defs><marker id="fhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="fheadp"/></marker>` +
+      `<marker id="fhead-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="fheadp on"/></marker></defs>`;
+    return defs + `<g class="wires">${wires}</g><g class="parts">${parts}</g><g class="marks">${marks}</g><g class="vals">${vals}</g><g class="hits">${hits}</g>`;
   }
 
   function bounds(sim) {

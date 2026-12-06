@@ -175,6 +175,80 @@
     eval() { return { out: {} }; }
   };
 
+  /* ---------- 상태도(그리기 전용) ----------
+   * states: [{n, code, out, x, y}], arcs: [{f, t, label, when, bend, loop}], bits: 상태 비트(코드 문자열의 왼쪽부터) */
+  P.FSM = {
+    kind: 'deco', delay: 0,
+    pins() { return []; },
+    bbox(p) {
+      let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+      for (const s of p.states) { x0 = Math.min(x0, s.x - 60); y0 = Math.min(y0, s.y - 70); x1 = Math.max(x1, s.x + 60); y1 = Math.max(y1, s.y + 70); }
+      return [x0, y0 - 20, x1 - x0, y1 - y0 + 20];
+    },
+    draw() { return ''; },
+    eval() { return { out: {} }; },
+    // 현재 상태 코드(모르면 null)
+    current(p, sim) {
+      let code = '';
+      for (const b of p.bits) { const v = sim.sig(b); if (v !== V0 && v !== V1) return null; code += v; }
+      return p.states.find(s => s.code === code) || { n: '?', code };
+    },
+    nextArc(p, sim, cur) {
+      if (!cur) return null;
+      return p.arcs.find(a => a.f === cur.n && Object.entries(a.when || {}).every(([k, v]) => {
+        const sv = sim.sig(k);
+        return Array.isArray(v) ? v.includes(sv) : sv === v;
+      })) || null;
+    },
+    drawFsm(p, sim) {
+      const R = p.r || 26;
+      const S = {}; for (const s of p.states) S[s.n] = s;
+      const cur = this.current(p, sim), nx = this.nextArc(p, sim, cur);
+      let s = '';
+      if (p.title) s += `<text class="note title" x="${p.titleAt ? p.titleAt[0] : 0}" y="${p.titleAt ? p.titleAt[1] : -10}">${label(p.title)}</text>`;
+      for (const a of p.arcs) {
+        const A = S[a.f], B = S[a.t], on = nx === a;
+        let d, lx, ly;
+        if (a.f === a.t) {
+          const dir = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[a.loop || 'top'];
+          const px = -dir[1], py = dir[0];
+          const sx = A.x + dir[0] * R + px * 10, sy = A.y + dir[1] * R + py * 10;
+          const ex = A.x + dir[0] * R - px * 10, ey = A.y + dir[1] * R - py * 10;
+          const c1x = A.x + dir[0] * (R + 42) + px * 26, c1y = A.y + dir[1] * (R + 42) + py * 26;
+          const c2x = A.x + dir[0] * (R + 42) - px * 26, c2y = A.y + dir[1] * (R + 42) - py * 26;
+          d = `M${sx},${sy} C${c1x},${c1y} ${c2x},${c2y} ${ex},${ey}`;
+          lx = A.x + dir[0] * (R + 48); ly = A.y + dir[1] * (R + 48) + (dir[1] === 0 ? 4 : dir[1] > 0 ? 10 : -2);
+        } else {
+          const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+          const bend = a.bend === undefined ? 0 : a.bend;
+          const mx = (A.x + B.x) / 2 - uy * bend * L, my = (A.y + B.y) / 2 + ux * bend * L;
+          // 원 테두리에서 시작·끝
+          const a1 = Math.atan2(my - A.y, mx - A.x), a2 = Math.atan2(my - B.y, mx - B.x);
+          const sx = A.x + R * Math.cos(a1), sy = A.y + R * Math.sin(a1), ex = B.x + R * Math.cos(a2), ey = B.y + R * Math.sin(a2);
+          d = `M${sx},${sy} Q${mx},${my} ${ex},${ey}`;
+          lx = (sx + 2 * mx + ex) / 4 + (a.lo ? a.lo[0] : 0); ly = (sy + 2 * my + ey) / 4 + (a.lo ? a.lo[1] : 0);
+        }
+        s += `<path class="farc${on ? ' next' : ''}" d="${d}" marker-end="url(#${on ? 'fhead-on' : 'fhead'})"/>`;
+        s += `<text class="flabel${on ? ' next' : ''}" x="${lx}" y="${ly}" text-anchor="middle">${label(a.label)}</text>`;
+      }
+      if (p.reset) {
+        const A = S[p.reset], dir = p.resetDir || [0, -1];
+        const sx = A.x + dir[0] * (R + 34), sy = A.y + dir[1] * (R + 34), ex = A.x + dir[0] * R, ey = A.y + dir[1] * R;
+        s += `<path class="farc" d="M${sx},${sy} L${ex},${ey}" marker-end="url(#fhead)"/><text class="flabel" x="${sx + (dir[0] ? dir[0] * 4 : 0)}" y="${sy - 4}" text-anchor="${dir[0] < 0 ? 'end' : 'middle'}">Reset</text>`;
+      }
+      for (const st of p.states) {
+        const here = cur && cur.n === st.n, tgt = nx && nx.t === st.n;
+        s += `<circle class="fnode${here ? ' cur' : ''}${tgt && !here ? ' tgt' : ''}" cx="${st.x}" cy="${st.y}" r="${R}"/>`;
+        s += `<text class="fname" x="${st.x}" y="${st.y + (st.out !== undefined ? -2 : 5)}" text-anchor="middle">${label(st.n)}</text>`;
+        if (st.out !== undefined) s += `<text class="fout" x="${st.x}" y="${st.y + 14}" text-anchor="middle">${label(st.out)}</text>`;
+        if (p.showCode !== false) s += `<text class="fcode" x="${st.x}" y="${st.y - R - 5}" text-anchor="middle">${st.code}</text>`;
+      }
+      const note = cur ? `현재 상태 ${cur.n}` + (nx ? `, 다음 클럭에 ${nx.t}로` : '') : '현재 상태: 아직 모름(X)';
+      s += `<text class="fnote" x="${p.noteAt ? p.noteAt[0] : 0}" y="${p.noteAt ? p.noteAt[1] : -30}">${note}</text>`;
+      return s;
+    }
+  };
+
   /* ---------- 블록(동작 수준) ---------- */
   // 블록 공통: 직사각형, 핀 목록 [{name, side:'L'|'R'|'T'|'B', at(위치 px), dir, text, clk, bubble}]
   function box(spec) {
@@ -205,9 +279,9 @@
           if (q.side === 'B') { y1 = T + h; y2 = T + h + ext; x1 = x2 = L + q.at; tx = x1; ty = T + h - 4; anc = 'middle'; bx = x1; by = T + h + 4; }
           if (q.bubble) {
             if (q.side === 'L') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${L - 8}" y2="${y1}"/>`; }
-            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y1}"/>`; }
+            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }
             else if (q.side === 'T') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x1}" y2="${T - 8}"/>`; }
-            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x1}" y2="${y2}"/>`; }
+            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x2}" y2="${y2}"/>`; }
             s += `<circle class="body" cx="${bx}" cy="${by}" r="4"/>`;
           } else s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
           if (q.clk) s += `<path class="body nofill" d="M${L},${y1 - 6} L${L + 8},${y1} L${L},${y1 + 6}"/>`;
