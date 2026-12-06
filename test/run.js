@@ -22,7 +22,7 @@ s.setInput('S',0); s.setInput('R',0); console.log('both->0',JSON.stringify(s.run
 s=get('c05-p4'); console.log('p4',JSON.stringify(s.runToStable()));
 // D latch & MS FF
 s=get('c05-p11'); s.setInput('Clk',1); s.setInput('D',1); console.log('Dlatch',JSON.stringify(s.runToStable()),str(s.sig('Lq.y')));
-s=get('c05-5.9'); s.setInput('D',1); s.setInput('Clock',1); console.log('MS clk1 Qm,Qs',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
+s=get('c05-5.9'); s.setInput('D',1); s.setInput('Clock',1); s.runToStable(); console.log('MS clk1 Qm,Qs',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
 s.setInput('Clock',0); s.runToStable(); console.log('MS clk0',str(s.sig('Mq.y')),str(s.sig('Sq.y')));
 s=get('c05-5.11'); s.setInput('D',1); s.runToStable(); s.setInput('Clock',1); s.runToStable(); console.log('5.11 Q',str(s.sig('g5.y')));
 s.setInput('D',0); s.runToStable(); console.log('5.11 D->0 while clk1 Q',str(s.sig('g5.y')));
