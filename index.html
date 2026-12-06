@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>논리회로 실습 · 게이트 지연 시뮬레이터</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top">
+  <button id="menuBtn" class="tb" title="회로 목록 (L)" aria-label="회로 목록">목록</button>
+  <span class="brand">논리회로 실습</span>
+  <span id="ctitle" class="ctitle"></span>
+  <span class="spacer"></span>
+  <button id="starBtn" class="tb" title="북마크 (B)">북마크</button>
+  <button id="dataBtn" class="tb" title="저장 데이터 내보내기/가져오기">백업</button>
+  <button id="helpBtn" class="tb" title="단축키 (?)">?</button>
+</header>
+
+<nav id="side">
+  <div class="sidehead">
+    <input id="search" type="search" placeholder="그림 번호·이름 검색 (/)" autocomplete="off">
+    <label class="chk"><input type="checkbox" id="onlyStar"> 북마크만</label>
+  </div>
+  <div id="clist"></div>
+</nav>
+
+<div id="toolbar">
+  <div class="grp">
+    <button id="backBtn" title="한 단계 되돌리기 (← 또는 Backspace)">◀ 되돌리기</button>
+    <button id="stepBtn" class="primary" title="게이트 지연 1단계 진행 (Space 또는 →)">1단계 ▶</button>
+    <button id="runBtn" title="안정될 때까지 진행 (Enter)">안정될 때까지 ▶▶</button>
+    <button id="resetBtn" title="처음 상태로 (R)">초기화</button>
+  </div>
+  <div class="grp" id="clockGrp">
+    <span class="lbl">클럭</span>
+    <button id="clkToggle" title="클럭 0/1 직접 바꾸기 (C)">0↔1</button>
+    <label class="chk" title="자동 클럭 (A)"><input type="checkbox" id="autoClk"> 자동</label>
+    <label class="lbl" title="클럭 반주기 = 게이트 지연 몇 단계">반주기 <input type="number" id="halfIn" min="2" max="40" value="6"></label>
+    <button id="periodBtn" title="클럭 한 주기 진행 (E)">1주기 ▶</button>
+  </div>
+  <div class="grp stat">
+    <span>t = <b id="tval">0</b></span>
+    <span id="status" class="status"></span>
+  </div>
+</div>
+
+<main id="canvasWrap">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="zoomCtl">
+    <button id="zin" title="확대 (+)">+</button><button id="zout" title="축소 (-)">−</button><button id="zfit" title="화면에 맞춤 (F)">맞춤</button>
+    <label class="chk" title="게이트 출력 값 표시 (V)"><input type="checkbox" id="showVals" checked> 값</label>
+  </div>
+  <div id="legend"><span class="lg v1"></span>1 <span class="lg v0"></span>0 <span class="lg vx"></span>X(모름) <span class="lg vz"></span>Z <span class="lg pend"></span>다음 단계에 바뀜</div>
+</main>
+
+<div id="tabs">
+  <button data-tab="inputs" class="on">입력</button>
+  <button data-tab="wave">파형</button>
+  <button data-tab="info">설명</button>
+  <button data-tab="memo">메모</button>
+</div>
+
+<section id="wavePane" class="tabsec" data-tab="wave">
+  <div class="wavebar">
+    <b>타이밍 다이어그램</b>
+    <button id="wzout" title="파형 축소 ([)">−</button><button id="wzin" title="파형 확대 (])">+</button>
+    <span class="hint">회로의 선을 누르면 파형에 추가/제거됩니다. 파형을 누르면 그 시점으로 이동합니다.</span>
+  </div>
+  <div id="waveScroll"></div>
+</section>
+
+<aside id="panel">
+  <div class="tabsec" data-tab="inputs">
+    <h3>입력</h3>
+    <div id="inputs"></div>
+    <div id="tableBox"></div>
+  </div>
+  <div class="tabsec" data-tab="info">
+    <h3>설명</h3>
+    <div id="info"></div>
+  </div>
+  <div class="tabsec" data-tab="memo">
+    <h3>메모 <small>(이 기기에 자동 저장)</small></h3>
+    <textarea id="memo" placeholder="이 회로에 대한 메모"></textarea>
+    <h3>저장한 상태 <small>입력값 + 시점</small></h3>
+    <div class="row"><input id="presetName" placeholder="이름 (예: S=R=1 진동)"><button id="presetAdd">지금 상태 저장</button></div>
+    <div id="presets"></div>
+  </div>
+</aside>
+
+<div id="help" class="modal hidden" role="dialog">
+  <div class="mbox">
+    <h2>단축키</h2>
+    <table class="keys">
+      <tr><td>Space, →</td><td>게이트 지연 1단계 진행</td></tr>
+      <tr><td>Enter</td><td>안정될 때까지 진행 (진동하면 멈추고 알려 줌)</td></tr>
+      <tr><td>←, Backspace</td><td>한 단계 되돌리기</td></tr>
+      <tr><td>Shift + →</td><td>되돌린 뒤 다시 앞으로</td></tr>
+      <tr><td>1 ~ 9</td><td>입력 1~9번 0/1 바꾸기 (입력 목록 순서)</td></tr>
+      <tr><td>C</td><td>클럭 0/1 바꾸기</td></tr>
+      <tr><td>A</td><td>자동 클럭 켜기/끄기</td></tr>
+      <tr><td>E</td><td>클럭 한 주기 진행</td></tr>
+      <tr><td>R</td><td>초기화</td></tr>
+      <tr><td>F / + / −</td><td>회로 화면 맞춤 / 확대 / 축소</td></tr>
+      <tr><td>[ / ]</td><td>파형 축소 / 확대</td></tr>
+      <tr><td>V</td><td>게이트 출력 값 표시 켜기/끄기</td></tr>
+      <tr><td>W</td><td>파형 칸 크기 바꾸기</td></tr>
+      <tr><td>B</td><td>이 회로 북마크</td></tr>
+      <tr><td>M</td><td>메모 칸으로 이동</td></tr>
+      <tr><td>L</td><td>회로 목록 열기/닫기</td></tr>
+      <tr><td>/</td><td>회로 검색</td></tr>
+      <tr><td>PageUp / PageDown</td><td>이전 / 다음 회로</td></tr>
+      <tr><td>?</td><td>이 도움말</td></tr>
+      <tr><td>Esc</td><td>창 닫기</td></tr>
+    </table>
+    <p>마우스: 입력 상자를 누르면 0/1이 바뀝니다. 빈 곳을 끌면 이동, 휠로 확대·축소. 터치: 한 손가락 이동, 두 손가락 확대·축소.</p>
+    <button class="close">닫기</button>
+  </div>
+</div>
+
+<div id="dataDlg" class="modal hidden" role="dialog">
+  <div class="mbox">
+    <h2>백업</h2>
+    <p>북마크·메모·저장한 상태는 이 기기의 브라우저에만 저장됩니다. 다른 기기로 옮기려면 파일로 내보낸 뒤 가져오세요.</p>
+    <div class="row"><button id="expBtn">파일로 내보내기</button>
+      <label class="filebtn">파일 가져오기(합치기)<input type="file" id="impFile" accept=".json,application/json"></label></div>
+    <button class="close">닫기</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="js/core/logic.js"></script>
+<script src="js/core/parts.js"></script>
+<script src="js/core/sim.js"></script>
+<script src="js/core/render.js"></script>
+<script src="js/core/wave.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/circuits/catalog.js"></script>
+<script src="js/circuits/ch05.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
