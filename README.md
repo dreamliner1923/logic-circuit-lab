@@ -1,4 +1,4 @@
-# 논리회로 실습 · 게이트 지연 시뮬레이터
+# 논리회로 실습: 게이트 지연 시뮬레이터
 
 ## ▶ [바로 열기: dreamliner1923.github.io/logic-circuit-lab](https://dreamliner1923.github.io/logic-circuit-lab/)
 

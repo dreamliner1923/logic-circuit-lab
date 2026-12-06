@@ -89,8 +89,8 @@
     const st = $('#status');
     let s = statusMsg;
     if (!s) s = sim.isStable() ? '안정 상태' : `다음 단계에 바뀌는 게이트 ${sim.pending.size}개`;
-    if (Object.values(sim.conflict).some(Boolean)) s += ' · 버스 충돌!';
-    if (sim.hi < sim.history.length - 1) s += ` · 과거 시점 보는 중 (${sim.history.length - 1 - sim.hi}단계 앞이 있음)`;
+    if (Object.values(sim.conflict).some(Boolean)) s += '. 버스 충돌!';
+    if (sim.hi < sim.history.length - 1) s += `. 과거 시점 보는 중 (${sim.history.length - 1 - sim.hi}단계 앞이 있음)`;
     st.textContent = s;
     st.className = 'status' + (statusMsg.startsWith('진동') ? ' warn' : '');
     renderInputs(); renderTable(); renderWave();
@@ -127,15 +127,29 @@
     $('#tableBox').innerHTML = h;
   }
 
+  let lastWave = null;
   function renderWave() {
     const clockRef = def.waveClock || (sim.parts.find(p => p.T.isClock) || {}).id;
     const wrap = $('#waveScroll');
+    const narrow = document.body.classList.contains('narrow');
+    if (narrow) {
+      // 휴대폰: 가로 스크롤 없이, 현재 시점까지의 최근 구간을 화면 폭에 맞춰 그린다 + 이름 옆에 현재 값
+      const px = Math.max(14, wavePx);
+      const n = Math.max(8, Math.floor((wrap.clientWidth - G.Wave.LABW - 30) / px));
+      const from = Math.max(0, sim.hi - n + 2);
+      lastWave = G.Wave.render(sim, probes, { px, clock: clockRef, minTicks: n, from, now: true });
+      wrap.innerHTML = lastWave.svg;
+      const sl = $('#scrub');
+      sl.max = sim.history.length - 1; sl.value = sim.hi;
+      $('#scrubT').textContent = `t = ${sim.history[sim.hi].t}`;
+      return;
+    }
     const minTicks = Math.ceil((wrap.clientWidth - G.Wave.LABW) / wavePx) || 40;
-    const r = G.Wave.render(sim, probes, { px: wavePx, clock: clockRef, minTicks });
-    wrap.innerHTML = r.svg;
+    lastWave = G.Wave.render(sim, probes, { px: wavePx, clock: clockRef, minTicks });
+    wrap.innerHTML = lastWave.svg;
     // 커서가 보이도록 스크롤
-    const cx = r.LABW + (sim.hi + 1) * wavePx;
-    if (cx > wrap.scrollLeft + wrap.clientWidth - 30 || cx < wrap.scrollLeft + r.LABW) wrap.scrollLeft = Math.max(0, cx - wrap.clientWidth + 80);
+    const cx = lastWave.LABW + (sim.hi + 1) * wavePx;
+    if (cx > wrap.scrollLeft + wrap.clientWidth - 30 || cx < wrap.scrollLeft + lastWave.LABW) wrap.scrollLeft = Math.max(0, cx - wrap.clientWidth + 80);
   }
 
   /* ---------- 보기(확대/이동) ---------- */
@@ -168,7 +182,7 @@
   function doStep(n = 1) { for (let i = 0; i < n; i++) sim.step(); statusMsg = ''; renderAll(); }
   function doRun() {
     const r = sim.runToStable();
-    if (r.stable) statusMsg = r.clock ? `안정 (${r.steps}단계) · 다음 클럭 변화 직전까지 진행` : `안정 (${r.steps}단계 걸림)`;
+    if (r.stable) statusMsg = r.clock ? `안정 (${r.steps}단계). 다음 클럭 변화 직전까지 진행` : `안정 (${r.steps}단계 걸림)`;
     else if (r.period) statusMsg = `진동: ${r.period}단계마다 같은 상태가 반복됨 — 안정되지 않음`;
     else statusMsg = `${r.steps}단계 안에 안정되지 않음`;
     renderAll();
@@ -208,7 +222,7 @@
   function renderPresets() {
     const ps = G.Store.presets(def.id);
     $('#presets').innerHTML = ps.length ? ps.map((p, i) =>
-      `<div class="preset"><button class="pload" data-i="${i}">${esc(p.name)}</button><span class="pmeta">${Object.entries(p.inputs).map(([k, v]) => esc(k) + '=' + str(v)).join(' ')} · t=${p.t}</span><button class="pdel" data-i="${i}" title="삭제">삭제</button></div>`).join('')
+      `<div class="preset"><button class="pload" data-i="${i}">${esc(p.name)}</button><span class="pmeta">${Object.entries(p.inputs).map(([k, v]) => esc(k) + '=' + str(v)).join(' ')}, t=${p.t}</span><button class="pdel" data-i="${i}" title="삭제">삭제</button></div>`).join('')
       : '<p class="empty">저장한 상태 없음</p>';
   }
   function addPreset() {
@@ -315,9 +329,10 @@
       if (!e.target.closest('[data-wave]')) return;
       const svg = $('#waveScroll .wplot svg'), r = svg.getBoundingClientRect();
       const x = (e.clientX - r.left) * (svg.viewBox.baseVal.width / r.width);
-      const i = Math.floor((x - G.Wave.LABW) / wavePx);
+      const i = lastWave.from + Math.floor((x - lastWave.LABW) / lastWave.px);
       if (i >= 0 && i < sim.history.length) { sim.goto(i); statusMsg = ''; renderAll(); }
     });
+    $('#scrub').addEventListener('input', e => { sim.goto(+e.target.value); statusMsg = ''; renderAll(); });
     bindCanvas();
     bindKeys();
     window.addEventListener('resize', () => { layoutMode(); renderWave(); });

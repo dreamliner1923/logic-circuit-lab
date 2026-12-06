@@ -64,7 +64,7 @@
     { c: [1, 1, 1, '0*', '금지'], when: { S: 1, R: 1, [qref]: 1 } }
   ];
   G.addCircuit({
-    id: 'c05-5.4', settle: false, ch: '05', fig: '5.4', plan: 'p5·5.4', title: 'SR latch (cross-coupled NOR)', page: '필기본 05 p5~7',
+    id: 'c05-5.4', settle: false, ch: '05', fig: '5.4', plan: 'p5, 5.4', title: 'SR latch (cross-coupled NOR)', page: '필기본 05 p5~7, 교과서 5.4',
     parts: [
       I('S', 100, 90), I('R', 100, 210),
       g('NOR', 'g1', 220, 100, { label: '①', labelAt: [-4, 5] }), g('NOR', 'g2', 220, 200, { label: '②', labelAt: [-4, 5] }),
@@ -115,7 +115,7 @@
 
   /* ---------------- gated SR latch ---------------- */
   G.addCircuit({
-    id: 'c05-p10', settle: false, ch: '05', fig: 'p10', title: 'gated SR latch (제어 입력 G)', page: '필기본 05 p10 · 교과서 5.5',
+    id: 'c05-p10', settle: false, ch: '05', fig: 'p10', title: 'gated SR latch (제어 입력 G)', page: '필기본 05 p10, 교과서 5.5',
     parts: [
       I('S', 60, 80), I('Gi', 60, 150, 'G'), I('R', 60, 220),
       g('AND', 'a1', 160, 90), g('AND', 'a2', 160, 210),
@@ -144,7 +144,7 @@
   (function () {
     const L = dLatch('L', 100, 100, 'D', 'Clk');
     G.addCircuit({
-      id: 'c05-p11', settle: false, ch: '05', fig: 'p11', title: 'gated D latch (transparent latch)', page: '필기본 05 p11 · 교과서 5.7',
+      id: 'c05-p11', settle: false, ch: '05', fig: 'p11', title: 'gated D latch (transparent latch)', page: '필기본 05 p11, 교과서 5.7',
       parts: [I('D', 60, 90), CK('Clk', 60, 160, 'Clk')].concat(L.parts, [O('Qo', 450, 110, 'Q'), O('Qno', 450, 210, '~Q'),
         T('~S', 255, 92), T('~R', 255, 212)]),
       wires: L.wires.concat([[L.Q, 'Qo'], [L.Qn, 'Qno']]),
@@ -165,7 +165,7 @@
     const M = dLatch('M', 100, 100, 'D', 'Clock');
     const S = dLatch('S', 420, 120, M.Q, 'nc', [], [[490, 300]]);
     G.addCircuit({
-      id: 'c05-5.9', settle: false, ch: '05', fig: '5.9', title: 'master-slave D flip-flop (게이트 수준)', page: '필기본 05 p14~17 · 교과서 5.9',
+      id: 'c05-5.9', settle: false, ch: '05', fig: '5.9', title: 'master-slave D flip-flop (게이트 수준)', page: '필기본 05 p14~17, 교과서 5.9',
       parts: [I('D', 60, 90), CK('Clock', 60, 160)].concat(M.parts, S.parts, [
         g('NOT', 'nc', 380, 300),
         O('Qo', 760, 130, 'Q'), O('Qno', 760, 230, '~Q'),
@@ -185,7 +185,7 @@
 
   /* ---------------- 5.10 latch vs 에지 FF ---------------- */
   G.addCircuit({
-    id: 'c05-5.10', ch: '05', fig: '5.10', title: 'D latch vs 상승 에지 FF vs 하강 에지 FF', page: '필기본 05 p19~20 · 교과서 5.10',
+    id: 'c05-5.10', ch: '05', fig: '5.10', title: 'D latch vs 상승 에지 FF vs 하강 에지 FF', page: '필기본 05 p19~20, 교과서 5.10',
     parts: [
       I('D', 60, 105), CK('Clock', 60, 410),
       g('DLATCH', 'la', 250, 120, { noQn: true }), g('DFF', 'fb', 250, 240, { noQn: true }), g('DFF', 'fc', 250, 360, { neg: true, noQn: true }),
@@ -206,7 +206,7 @@
 
   /* ---------------- 5.11 NAND 6개 positive-edge DFF ---------------- */
   G.addCircuit({
-    id: 'c05-5.11', settle: false, ch: '05', fig: '5.11', title: 'positive-edge D FF (NAND 6개)', page: '필기본 05 p21 · 교과서 5.11',
+    id: 'c05-5.11', settle: false, ch: '05', fig: '5.11', title: 'positive-edge D FF (NAND 6개)', page: '필기본 05 p21, 교과서 5.11',
     parts: [
       I('D', 60, 370), CK('Clock', 60, 230),
       g('NAND', 'g1', 200, 90), g('NAND', 'g2', 200, 180), g('NAND', 'g3', 200, 270, { n: 3 }), g('NAND', 'g4', 200, 360),
@@ -240,7 +240,7 @@
 
   /* ---------------- 5.15 T FF ---------------- */
   G.addCircuit({
-    id: 'c05-5.15', ch: '05', fig: '5.15', title: 'T flip-flop', page: '필기본 05 p30~31 · 교과서 5.15',
+    id: 'c05-5.15', ch: '05', fig: '5.15', title: 'T flip-flop', page: '필기본 05 p30~31, 교과서 5.15',
     parts: [
       I('T', 60, 200), CK('Clock', 60, 300),
       g('NOT', 'nt', 150, 130), g('AND', 'at', 230, 120), g('AND', 'ab', 230, 230), g('OR', 'o', 310, 175),
@@ -265,7 +265,7 @@
 
   /* ---------------- 5.16 JK FF ---------------- */
   G.addCircuit({
-    id: 'c05-5.16', ch: '05', fig: '5.16', title: 'JK flip-flop', page: '필기본 05 p33~35 · 교과서 5.16',
+    id: 'c05-5.16', ch: '05', fig: '5.16', title: 'JK flip-flop', page: '필기본 05 p33~35, 교과서 5.16',
     parts: [
       I('J', 60, 110), I('K', 60, 240), CK('Clock', 60, 340),
       g('NOT', 'nk', 140, 240), g('AND', 'at', 230, 120), g('AND', 'ab', 230, 250), g('OR', 'o', 310, 175),
@@ -294,7 +294,7 @@
 
   /* ---------------- 5.17 shift register ---------------- */
   G.addCircuit({
-    id: 'c05-5.17', ch: '05', fig: '5.17', title: 'shift register (SISO, 4비트)', page: '필기본 05 p37~38 · 교과서 5.17',
+    id: 'c05-5.17', ch: '05', fig: '5.17', title: 'shift register (SISO, 4비트)', page: '필기본 05 p37~38, 교과서 5.17',
     parts: [
       I('In', 60, 135), CK('Clock', 60, 230),
       g('DFF', 'f1', 200, 150, { init: V0, noQn: true }), g('DFF', 'f2', 330, 150, { init: V0, noQn: true }),
@@ -340,12 +340,12 @@
       check: '교과서 5.9.1: 상승 에지 T FF, 다음 FF 클럭 = 앞 FF의 Q′(up) / Q(down). 3→4 전환 때 잠깐 010, 000이 나타남.'
     });
   }
-  asyncCounter('c05-5.19', '5.19', '3비트 비동기 up-counter', '필기본 05 p44, p46 · 교과서 5.19', false);
-  asyncCounter('c05-5.20', '5.20', '3비트 비동기 down-counter', '필기본 05 p45 · 교과서 5.20', true);
+  asyncCounter('c05-5.19', '5.19', '3비트 비동기 up-counter', '필기본 05 p44, p46, 교과서 5.19', false);
+  asyncCounter('c05-5.20', '5.20', '3비트 비동기 down-counter', '필기본 05 p45, 교과서 5.20', true);
 
   /* ---------------- 5.21 4비트 동기 카운터 ---------------- */
   G.addCircuit({
-    id: 'c05-5.21', ch: '05', fig: '5.21', title: '4비트 동기 up-counter', page: '필기본 05 p47~48 · 교과서 5.21',
+    id: 'c05-5.21', ch: '05', fig: '5.21', title: '4비트 동기 up-counter', page: '필기본 05 p47~48, 교과서 5.21',
     parts: [
       K('one', 100, 185, 1), CK('Clock', 60, 260),
       g('TFF', 'f0', 180, 200, { init: V0 }), g('TFF', 'f1', 330, 200, { init: V0 }), g('TFF', 'f2', 530, 200, { init: V0 }), g('TFF', 'f3', 730, 200, { init: V0 }),
@@ -371,7 +371,7 @@
 
   /* ---------------- 5.25 mod-6 동기 리셋 ---------------- */
   G.addCircuit({
-    id: 'c05-5.25', ch: '05', fig: '5.25', title: 'modulo-6 카운터 (동기 리셋)', page: '필기본 05 p56 · 교과서 5.25',
+    id: 'c05-5.25', ch: '05', fig: '5.25', title: 'modulo-6 카운터 (동기 리셋)', page: '필기본 05 p56, 교과서 5.25',
     parts: [
       K('one', 190, 150, 1), K('zero', 190, 190, 0), CK('Clock', 60, 250),
       g('COUNTER', 'cnt', 300, 200, { bits: 3, initQ: 0 }),
@@ -394,7 +394,7 @@
 
   /* ---------------- 5.26 mod-6 비동기 리셋 ---------------- */
   G.addCircuit({
-    id: 'c05-5.26', ch: '05', fig: '5.26', title: 'modulo-6 카운터 (비동기 리셋)', page: '필기본 05 p57 · 교과서 5.26',
+    id: 'c05-5.26', ch: '05', fig: '5.26', title: 'modulo-6 카운터 (비동기 리셋)', page: '필기본 05 p57, 교과서 5.26',
     parts: [
       K('one', 100, 185, 1), CK('Clock', 60, 240),
       g('TFF', 'f0', 180, 200, { init: V0, clr: true }), g('TFF', 'f1', 330, 200, { init: V0, clr: true }), g('TFF', 'f2', 520, 200, { init: V0, clr: true }),

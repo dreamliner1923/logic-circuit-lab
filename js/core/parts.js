@@ -5,7 +5,7 @@
   const { V0, V1, VX, VZ, AND, OR, NOT, XOR, RESOLVE, norm } = G.L;
   const P = {};
 
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));
   // 라벨 표기: Q' → 윗줄, _n → 첨자. 간단 표기법: "~Q" = Q bar, "Q_0" = Q 아래첨자 0
   function label(s) {
     s = String(s);
@@ -116,7 +116,8 @@
     init(p) { return { v: p.init === undefined ? V0 : p.init }; },
     draw(p, st) {
       const v = st ? st.v : V0;
-      return `<rect class="inbox v${v}" x="-14" y="-11" width="28" height="22" rx="2"/>` +
+      return `<rect class="inhit" x="-24" y="-20" width="48" height="40"/>` +
+        `<rect class="inbox v${v}" x="-14" y="-11" width="28" height="22" rx="3"/>` +
         `<text class="inval" x="0" y="5" text-anchor="middle">${G.L.str(v)}</text>` +
         `<line class="stub" x1="14" y1="0" x2="20" y2="0"/>` +
         (p.label ? `<text class="plabel" x="-19" y="5" text-anchor="end">${label(p.label)}</text>` : '');
@@ -127,7 +128,8 @@
     isClock: true,
     draw(p, st) {
       const v = st ? st.v : V0;
-      return `<rect class="inbox clk v${v}" x="-14" y="-11" width="28" height="22" rx="2"/>` +
+      return `<rect class="inhit" x="-24" y="-20" width="48" height="40"/>` +
+        `<rect class="inbox clk v${v}" x="-14" y="-11" width="28" height="22" rx="3"/>` +
         `<path class="clkglyph" d="M-9,4 h4 v-8 h6 v8 h4"/>` +
         `<line class="stub" x1="14" y1="0" x2="20" y2="0"/>` +
         (p.label ? `<text class="plabel" x="-19" y="5" text-anchor="end">${label(p.label)}</text>` : '');
