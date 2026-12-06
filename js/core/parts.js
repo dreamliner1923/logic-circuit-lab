@@ -5,7 +5,7 @@
   const { V0, V1, VX, VZ, AND, OR, NOT, XOR, RESOLVE, norm } = G.L;
   const P = {};
 
-  const esc = s => String(s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 라벨 표기: Q' → 윗줄, _n → 첨자. 간단 표기법: "~Q" = Q bar, "Q_0" = Q 아래첨자 0
   function label(s) {
     s = String(s);
@@ -228,7 +228,7 @@
     let edge = false;
     if (st.lastC !== undefined) edge = pos ? (st.lastC === V0 && c === V1) : (st.lastC === V1 && c === V0);
     // 데이터 변화 시점 기록(setup/hold 판정용)
-    const dsig = p.dataPins ? p.dataPins.map(n => norm(inp(n)).join('') : '';
+    const dsig = p.dataPins ? p.dataPins.map(n => norm(inp(n))).join('') : '';
     if (st.lastD !== undefined && dsig !== st.lastD) st.lastDchg = t;
     let q = st.q;
     if (st.meta > 0) { st.meta--; if (st.meta === 0) q = ((t * 2654435761) >>> 16) & 1; }
