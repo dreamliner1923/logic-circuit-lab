@@ -152,6 +152,7 @@
     bbox(p) { return [-18, -12, 36 + (p.label ? 9 * String(p.label).length : 0), 24]; },
     draw(p, st, val) {
       return `<line class="stub" x1="-18" y1="0" x2="-9" y2="0"/><circle class="led v${val === undefined ? 0 : val}" cx="0" cy="0" r="9"/>` +
+        (val === VX || val === VZ ? `<text class="ledtxt" x="0" y="4" text-anchor="middle">${G.L.str(val)}</text>` : '') +
         (p.label ? `<text class="plabel" x="14" y="5">${label(p.label)}</text>` : '');
     },
     eval() { return { out: {} }; }
@@ -599,6 +600,155 @@
           s += `<rect class="mcell" x="${cols[j]}" y="${ry + 24 + i * RH}" width="60" height="${RH - 4}" rx="3"/><text class="mtxt" x="${cols[j] + 30}" y="${ry + 40 + i * RH}" text-anchor="middle">${label(c)}</text>`;
         }));
       }
+      return s;
+    }
+  };
+
+  /* ---------- 07용 부품 ---------- */
+  // tri-state의 등가 회로(7.1b): e=1이면 스위치가 닫혀 a가 그대로, e=0이면 열려서 Z
+  P.SWITCH = {
+    kind: 'gate', delay: 1,
+    pins() { return [{ name: 'a', lx: -25, ly: 0, dir: 'in' }, { name: 'e', lx: 0, ly: -25, dir: 'in' }, { name: 'y', lx: 25, ly: 0, dir: 'out' }]; },
+    bbox() { return [-25, -25, 50, 40]; },
+    init() { return { e: VX }; },
+    draw(p, st) {
+      const e = st ? st.e : VX;
+      let s = `<line class="stub" x1="-25" y1="0" x2="-12" y2="0"/><circle class="body" cx="-10" cy="0" r="2.5"/><circle class="body" cx="12" cy="0" r="2.5"/><line class="stub" x1="14" y1="0" x2="25" y2="0"/>`;
+      s += e === V1 ? `<line class="stub sw" x1="-8" y1="0" x2="10" y2="0"/>` : `<line class="stub sw" x1="-8" y1="0" x2="8" y2="-12"/>`;
+      s += `<line class="stub" x1="0" y1="-25" x2="0" y2="-12" stroke-dasharray="2 2"/>`;
+      return s;
+    },
+    eval(p, inp) {
+      const e = norm(inp('e')), a = inp('a');
+      return { out: { y: e === V1 ? norm(a) : e === V0 ? VZ : VX }, st: { e } };
+    }
+  };
+
+  // 2:1 MUX (사다리꼴). s=0 → i0, s=1 → i1
+  P.MUX2 = {
+    kind: 'gate', delay: 1,
+    pins() { return [{ name: 'i0', lx: -25, ly: -10, dir: 'in' }, { name: 'i1', lx: -25, ly: 10, dir: 'in' }, { name: 's', lx: 0, ly: 30, dir: 'in' }, { name: 'y', lx: 25, ly: 0, dir: 'out' }]; },
+    bbox() { return [-25, -25, 50, 55]; },
+    draw() {
+      return `<line class="stub" x1="-25" y1="-10" x2="-12" y2="-10"/><line class="stub" x1="-25" y1="10" x2="-12" y2="10"/>` +
+        `<path class="body" d="M-12,-24 L12,-12 L12,12 L-12,24 Z"/><line class="stub" x1="12" y1="0" x2="25" y2="0"/><line class="stub" x1="0" y1="18" x2="0" y2="30"/>` +
+        `<text class="pinlabel" x="-9" y="-6">0</text><text class="pinlabel" x="-9" y="14">1</text>`;
+    },
+    eval(p, inp) {
+      const s = norm(inp('s')), a = norm(inp('i0')), b = norm(inp('i1'));
+      return { out: { y: s === V0 ? a : s === V1 ? b : (a === b && a !== VX ? a : VX) } };
+    }
+  };
+
+  // n비트 레지스터(7.2의 R 상자): 클럭 에지에 L=1이면 D를 저장. 위쪽 핀 D(왼쪽)·Q(오른쪽), 왼쪽 L, C
+  P.REG = box({
+    w: p => 80 * (p.bits || 1), h: () => 44,
+    init(p) { const n = p.bits || 1, v = p.initV || 0; return { b: Array.from({ length: n }, (_, i) => (v >> i) & 1) }; },
+    pinSpec(p) {
+      const n = p.bits || 1, a = [];
+      for (let i = 0; i < n; i++) {
+        const k = n - 1 - i;
+        a.push({ name: 'D' + i, side: 'T', at: 80 * k + 15, dir: 'in', text: n > 1 ? 'D_' + i : 'D' });
+        a.push({ name: 'Q' + i, side: 'T', at: 80 * k + 65, dir: 'out', text: n > 1 ? 'Q_' + i : 'Q' });
+      }
+      a.push({ name: 'L', side: 'L', at: 14, dir: 'in', text: '' }, { name: 'C', side: 'L', at: 32, dir: 'in', clk: true, text: '' });
+      return a;
+    },
+    eval(p, inp, st) {
+      st = Object.assign({}, st, { b: st.b.slice() });
+      const n = p.bits || 1, c = norm(inp('C'));
+      if (st.lastC === V0 && c === V1) {
+        const ld = norm(inp('L'));
+        if (ld === V1) for (let i = 0; i < n; i++) st.b[i] = norm(inp('D' + i));
+        else if (ld === VX) st.b = st.b.map(() => VX);
+      }
+      st.lastC = c;
+      const out = {}; for (let i = 0; i < n; i++) out['Q' + i] = st.b[i];
+      return { out, st };
+    }
+  });
+  (function () {
+    const base = P.REG.draw;
+    P.REG.draw = function (p, st) {
+      const n = p.bits || 1, L = -40 * n;
+      let s = base.call(this, p);
+      for (let k = 0; k < n; k++) {
+        const i = n - 1 - k, v = st && st.b ? st.b[i] : VX;
+        s += `<text class="regbit b${v === V0 ? 0 : v === V1 ? 1 : 'x'}" x="${L + 80 * k + 40}" y="14" text-anchor="middle">${G.L.str(v)}</text>`;
+      }
+      if (p.name) s += `<text class="blocktitle" x="0" y="38" text-anchor="middle">${label(p.name)}</text>`;
+      return s;
+    };
+  })();
+
+  /* 프로그래머블 배열(ROM / PAL / PLA, 부록 B.6). 위에서 입력, 아래로 출력.
+   * terms: 곱항마다 리터럴 번호 목록(2i = x_i, 2i+1 = x_i′), outs: 출력마다 곱항 번호 목록
+   * andFixed / orFixed: 고정된 쪽은 점(●), 프로그램한 쪽은 ×로 그린다 */
+  const PL = { c: 24, r: 22, top: 40 };
+  const pldGeom = p => {
+    const n = p.n, K = p.terms.length, M = p.outs.length;
+    const colX = j => 20 + PL.c * j, andX = 20 + PL.c * 2 * n + 14, orX = m => andX + 54 + 34 * m;
+    const rowY = k => PL.top + PL.r * k, orY = PL.top + PL.r * K + 26;
+    return { n, K, M, colX, andX, orX, rowY, orY, W: orX(M - 1) + 30 };
+  };
+  P.PLD = {
+    kind: 'block', delay: 1,
+    pins(p) {
+      const g = pldGeom(p), a = [];
+      for (let i = 0; i < g.n; i++) a.push({ name: 'x' + i, lx: g.colX(2 * i), ly: -10, dir: 'in' });
+      for (let m = 0; m < g.M; m++) a.push({ name: 'f' + m, lx: g.orX(m), ly: g.orY + 40, dir: 'out' });
+      return a;
+    },
+    bbox(p) { const g = pldGeom(p); return [-10, -30, g.W + 20, g.orY + 80]; },
+    init() { return {}; },
+    eval(p, inp) {
+      const g = pldGeom(p), lit = [];
+      for (let i = 0; i < g.n; i++) { const v = norm(inp('x' + i)); lit.push(v, NOT(v)); }
+      const prod = p.terms.map(t => t.length ? AND(t.map(j => lit[j])) : V0);
+      const o = p.outs.map(s => s.length ? OR(s.map(k => prod[k])) : V0);
+      const out = {}; o.forEach((v, m) => { out['f' + m] = v; });
+      return { out, st: { lit, prod, o } };
+    },
+    draw(p, st) {
+      const g = pldGeom(p), vc = v => v === V0 ? 'v0' : v === V1 ? 'v1' : 'vx';
+      const lit = st && st.lit || [], prod = st && st.prod || [], o = st && st.o || [];
+      const yEnd = g.rowY(g.K - 1) + 10;
+      let s = `<rect class="pldbg" x="0" y="${PL.top - 16}" width="${g.andX + 26}" height="${yEnd - PL.top + 26}"/>` +
+        `<rect class="pldbg" x="${g.andX + 34}" y="${PL.top - 16}" width="${g.W - g.andX - 34}" height="${yEnd - PL.top + 26}"/>`;
+      s += `<text class="mhead" x="${(g.andX + 26) / 2}" y="${yEnd + 24}" text-anchor="middle">AND 배열 (${p.andFixed ? '고정' : '프로그램'})</text>`;
+      s += `<text class="mhead" x="${(g.andX + 34 + g.W) / 2}" y="${PL.top - 22}" text-anchor="middle">OR 배열 (${p.orFixed ? '고정' : '프로그램'})</text>`;
+      if (p.name) s += `<text class="note title" x="0" y="-16">${label(p.name)}</text>`;
+      // 입력 버퍼와 세로 리터럴 선
+      for (let i = 0; i < g.n; i++) {
+        const xt = g.colX(2 * i), xc = g.colX(2 * i + 1);
+        s += `<path class="w ${vc(lit[2 * i])}" d="M${xt},-10 L${xt},${yEnd}"/>`;
+        s += `<path class="w ${vc(lit[2 * i + 1])}" d="M${xt},4 L${xc},4 L${xc},${yEnd}"/><circle class="body" cx="${xc}" cy="12" r="3"/>`;
+        s += `<text class="pinlabel" x="${xt - 3}" y="${PL.top - 20}" text-anchor="end">${label(p.names[i])}</text>`;
+        s += `<text class="pinlabel" x="${xc + 3}" y="${PL.top - 20}">${label('~' + p.names[i])}</text>`;
+      }
+      // 곱항(가로) + AND 기호
+      p.terms.forEach((t, k) => {
+        const y = g.rowY(k), c = vc(prod[k]);
+        s += `<path class="w ${c}" d="M${g.colX(0) - 6},${y} L${g.andX - 8},${y}"/>`;
+        s += `<path class="body" d="M${g.andX - 8},${y - 7} L${g.andX},${y - 7} A7,7 0 0 1 ${g.andX},${y + 7} L${g.andX - 8},${y + 7} Z"/>`;
+        s += `<path class="w ${c}" d="M${g.andX + 7},${y} L${g.orX(g.M - 1) + 8},${y}"/>`;
+        s += `<text class="mhead" x="${g.andX + 12}" y="${y - 3}">P${k + 1}</text>`;
+        for (const j of t) {
+          const x = g.colX(j);
+          s += p.andFixed ? `<circle class="fxdot" cx="${x}" cy="${y}" r="3.5"/>` : `<text class="xmark" x="${x}" y="${y + 5}" text-anchor="middle">×</text>`;
+        }
+      });
+      // OR 세로선 + OR 기호
+      p.outs.forEach((sl, m) => {
+        const x = g.orX(m), c = vc(o[m]);
+        s += `<path class="w ${c}" d="M${x},${PL.top - 8} L${x},${g.orY - 8}"/>`;
+        s += `<path class="body" d="M${x - 9},${g.orY - 8} Q${x},${g.orY - 2} ${x + 9},${g.orY - 8} Q${x + 8},${g.orY + 6} ${x},${g.orY + 14} Q${x - 8},${g.orY + 6} ${x - 9},${g.orY - 8} Z"/>`;
+        s += `<path class="w ${c}" d="M${x},${g.orY + 14} L${x},${g.orY + 40}"/>`;
+        for (const k of sl) {
+          const y = g.rowY(k);
+          s += p.orFixed ? `<circle class="fxdot" cx="${x}" cy="${y}" r="3.5"/>` : `<text class="xmark" x="${x}" y="${y + 5}" text-anchor="middle">×</text>`;
+        }
+      });
       return s;
     }
   };
