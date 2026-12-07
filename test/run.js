@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch03.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 const {Sim,CIRCUITS,Render,Wave,L}=ctx;
 let fail=0;
@@ -77,4 +77,31 @@ console.log('6.30 z', cyc('c07-6.30', s=>str(s.sig('t2.y')), 11).join(''), '(교
 { const s=get('c07-p11'); let bad=0; const f1=(a,b,c)=>(a&b)|(a&(1-c))|((1-a)&(1-b)&c), f2=(a,b,c)=>(a&b)|((1-a)&(1-b)&c)|(a&c);
   for(let m=0;m<8;m++){ const a=m>>2&1,b=m>>1&1,c=m&1; s.setInput('x1',a); s.setInput('x2',b); s.setInput('x3',c); s.runToStable();
     for(const id of ['rom','pal','pla']) if(s.sig(id+'.f0')!==f1(a,b,c)||s.sig(id+'.f1')!==f2(a,b,c)) bad++; } console.log('p11 ROM/PAL/PLA', bad?'FAIL '+bad:'ok 24/24'); }
+// ---- 03-2 ----
+function setv(s, pre, n, v){ for(let i=0;i<n;i++) s.setInput(pre+i, (v>>i)&1); }
+function rd(s, refs){ let v=0; refs.forEach((r,i)=>{ v|=s.sig(r)<<i; }); return v; }
+{ const s=get('c03-3.12'); let bad=0; const ss=['fa0.s','fa1.s','fa2.s','fa3.s'];
+  for(let as=0;as<2;as++) for(let x=0;x<16;x++) for(let y=0;y<16;y++){ s.setInput('AS',as); setv(s,'x',4,x); setv(s,'y',4,y); s.runToStable();
+    const sx=x>7?x-16:x, sy=y>7?y-16:y, r=as?sx-sy:sx+sy, want=r&15, ov=(r>7||r<-8)?1:0; if(rd(s,ss)!==want||s.sig('ov.y')!==ov) bad++; }
+  console.log('3.12 가감산기 512가지', bad?'FAIL '+bad:'ok'); }
+function delays(id, refs, setup, flip){ const s=get(id); setup(s); s.runToStable(); s.history=[s.snap()]; s.hi=0; const t0=s.t; flip(s);
+  const at={}; for(let k=0;k<20;k++){ s.step(); for(const r of refs) if(at[r]===undefined && s.lastChanged.has(s.resolvePin(r,'out'))) at[r]=s.t-t0; } return refs.map(r=>at[r]).join(','); }
+for (const id of ['c03-3.14','c03-3.15']) {
+  const s=get(id); let bad=0; for(let k=0;k<32;k++){ ['x0','y0','x1','y1','c0'].forEach((n,i)=>s.setInput(n,(k>>i)&1)); s.runToStable(); const a=(k&1)+((k>>1)&1)+(k>>4&1), c1=a>>1, b=(k>>2&1)+(k>>3&1)+c1;
+    if(s.sig('s0.y')!==(a&1)||s.sig('o0.y')!==c1||s.sig('s1.y')!==(b&1)||s.sig('o1.y')!==(b>>1)) bad++; }
+  console.log(id, '32가지', bad?'FAIL '+bad:'ok', ' c0 0→1 지연 c1,c2 =', delays(id,['o0.y','o1.y'],s=>{s.setInput('x0',1);s.setInput('x1',1);s.setInput('y0',0);s.setInput('y1',0);s.setInput('c0',0);},s=>s.setInput('c0',1)),
+    ' x0 0→1 지연 c1,c2 =', delays(id,['o0.y','o1.y'],s=>{s.setInput('x0',0);s.setInput('y0',1);s.setInput('x1',1);s.setInput('y1',0);s.setInput('c0',0);},s=>s.setInput('x0',1))); }
+for (const [id,o] of [['c03-3.16','o'],['c03-3.17','O']]) {
+  const s=get(id); let bad=0; for(let k=0;k<512;k++){ const G=[0,1,2,3].map(i=>k>>i&1), P=[0,1,2,3].map(i=>k>>(4+i)&1), c0=k>>8&1;
+    G.forEach((v,i)=>s.setInput('G'+i,v)); P.forEach((v,i)=>s.setInput('P'+i,v)); s.setInput('c0',c0); s.runToStable(); let c=c0;
+    for(let i=0;i<4;i++){ c=G[i]|(P[i]&c); if(s.sig(o+i+'.y')!==c) bad++; } }
+  console.log(id, '512가지', bad?'FAIL '+bad:'ok', ' c0 0→1 지연 c8..c32 =', delays(id,[0,1,2,3].map(i=>o+i+'.y'),s=>{[0,1,2,3].forEach(i=>{s.setInput('G'+i,0);s.setInput('P'+i,1);}); s.setInput('c0',0);},s=>s.setInput('c0',1))); }
+{ const s=get('c03-3.35'); let bad=0; const pR=['A00.y','F10.s','F20.s','F30.s','F31.s','F32.s','F33.s','F33.co'];
+  for(let m=0;m<16;m++) for(let q=0;q<16;q++){ setv(s,'m',4,m); setv(s,'q',4,q); s.runToStable(); if(rd(s,pR)!==m*q) bad++; }
+  setv(s,'m',4,14); setv(s,'q',4,11); s.runToStable(); console.log('3.35 곱셈기 256가지', bad?'FAIL '+bad:'ok', ' 14×11 =', rd(s,pR)); }
+{ const s=get('c03-3.41'); let bad=0; const sR=['F0.s','H1.s','H2.s','h3.y'];
+  for(let c=0;c<2;c++) for(let x=0;x<10;x++) for(let y=0;y<10;y++){ setv(s,'x',4,x); setv(s,'y',4,y); s.setInput('cin',c); s.runToStable(); const t=x+y+c;
+    if(s.sig('dor.y')!==(t>9?1:0)||rd(s,sR)!==t%10) bad++; }
+  setv(s,'x',4,8); setv(s,'y',4,9); s.setInput('cin',0); s.runToStable(); console.log('3.41 BCD 200가지', bad?'FAIL '+bad:'ok', ' 8+9 → carry', s.sig('dor.y'), 'S', rd(s,sR)); }
+{ const s=get('c03-gray'); let bad=0; for(let b=0;b<16;b++){ setv(s,'b',4,b); s.runToStable(); if(rd(s,['x0.y','x1.y','x2.y','b3'])!==(b^(b>>1))) bad++; } console.log('Gray 16가지', bad?'FAIL '+bad:'ok'); }
 process.exit(fail);

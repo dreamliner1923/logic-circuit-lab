@@ -168,6 +168,11 @@ small { color: var(--muted); font-weight: normal; }
 #canvas .pldbg { fill: #f7f9fb; stroke: var(--rule); }
 #canvas .xmark { font: 700 15px var(--sans); fill: var(--ink); }
 #canvas .fxdot { fill: var(--ink); }
+/* 03-2 계산 보기 */
+#canvas .mtxt.cdim { fill: #a7b0ba; } #canvas .mtxt.csx { fill: #c77700; font-weight: 700; } #canvas .mtxt.cb { font-weight: 700; }
+#canvas .mtxt.cb1 { fill: var(--w1); } #canvas .mtxt.cb0 { fill: var(--w0); }
+#canvas .bitcell { fill: #fff; stroke: var(--rule); } #canvas .bitcell.cs { fill: #fde4e1; } #canvas .bitcell.ce { fill: #e2f3e6; } #canvas .bitcell.cm { fill: #e3ecfa; }
+#canvas .hlring { fill: none; stroke: var(--pend); stroke-width: 2.4; }
 
 /* 파형 */
 #wavePane { grid-area: wave; border-top: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }
