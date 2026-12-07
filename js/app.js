@@ -64,7 +64,7 @@
       sim.history[0] = sim.snap();
     }
     $('#memo').value = G.Store.memo(d.id);
-    const hasFsm = sim.parts.some(p => p.type === 'FSM');
+    const hasFsm = sim.parts.some(p => p.T.diagram);
     $('#viewSel').style.display = hasFsm ? '' : 'none';
     viewMode = hasFsm && document.body.classList.contains('narrow') ? 'circ' : 'all';
     $$('#viewSel button').forEach(b => b.classList.toggle('on', b.dataset.view === viewMode));
@@ -170,14 +170,19 @@
   // 보기 범위: 'all' 전체, 'circ' 회로만, 'fsm' 상태도만
   let viewMode = 'all';
   function regionBounds(mode) {
-    const fsm = sim.parts.filter(p => p.type === 'FSM');
+    const fsm = sim.parts.filter(p => p.T.diagram);
     if (mode === 'all' || !fsm.length) return G.Render.bounds(sim);
     if (mode === 'fsm') {
-      const p = fsm[0], [bx, by, bw, bh] = p.T.bbox(p);
-      return [p.x + bx - 50, p.y + by - 20, bw + 100, bh + 50];
+      // 상태도·ASM 차트가 여러 개면 모두 들어가게
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of fsm) {
+        const [bx, by, bw, bh] = p.T.bbox(p);
+        x0 = Math.min(x0, p.x + bx); y0 = Math.min(y0, p.y + by); x1 = Math.max(x1, p.x + bx + bw); y1 = Math.max(y1, p.y + bh);
+      }
+      return [x0 - 50, y0 - 20, x1 - x0 + 100, y1 - y0 + 50];
     }
     // 회로만: 상태도 부품을 뺀 경계
-    const keep = sim.parts; sim.parts = keep.filter(p => p.type !== 'FSM');
+    const keep = sim.parts; sim.parts = keep.filter(p => !p.T.diagram);
     const b = G.Render.bounds(sim); sim.parts = keep; return b;
   }
   function setView(mode) {

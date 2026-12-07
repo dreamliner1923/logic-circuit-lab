@@ -153,6 +153,15 @@ small { color: var(--muted); font-weight: normal; }
 #canvas .flabel { font: 12px var(--serif); fill: var(--ink); }
 #canvas .flabel.next { fill: #9a5a00; font-weight: 700; }
 #canvas .fnote { font: 13px var(--sans); fill: var(--muted); }
+/* 시프트 레지스터 칸, 상태 최소화 표 */
+#canvas .regbit { font: 600 18px var(--sans); }
+#canvas .regbit.b1 { fill: var(--w1); } #canvas .regbit.b0 { fill: var(--w0); } #canvas .regbit.bx { fill: var(--wx); }
+#canvas .mcell { fill: #fff; stroke: var(--rule); }
+#canvas .mcell.pg0 { fill: #e3ecfa; } #canvas .mcell.pg1 { fill: #fde4e1; } #canvas .mcell.pg2 { fill: #e2f3e6; } #canvas .mcell.pg3 { fill: #fff1c7; }
+#canvas .mcell.bad { stroke: var(--w1); stroke-width: 2.4; }
+#canvas .mtxt { font: 14px var(--serif); fill: var(--ink); }
+#canvas .mtxt.now { font-weight: 700; }
+#canvas .mhead { font: 12px var(--sans); fill: var(--muted); }
 
 /* 파형 */
 #wavePane { grid-area: wave; border-top: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }

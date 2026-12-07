@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 const {Sim,CIRCUITS,Render,Wave,L}=ctx;
 let fail=0;
@@ -45,4 +45,21 @@ console.log('mm  Moore', cycles('c06-mm','mf2.Q',11), 'Mealy', cycles('c06-mm','
 console.log('6.17 z', cycles('c06-6.17','f2.Q',11)); console.log('6.20 z', cycles('c06-6.20','f3.Q',11));
 { const d=CIRCUITS.find(c=>c.id==='c06-6.15'); const s=new Sim(d); s.setSeq(true); s.auto={on:true,half:6}; const o=[];
   for(let i=0;i<11;i++){ const tg=6+i*12-1; while(s.t<tg) s.step(); o.push(''+s.sig('f2.Q')+s.sig('f1.Q')); } console.log('6.15 states', o.join(' ')); }
+// ---- 06-2 ----
+function cyc(id, fn, n, opt){ opt=opt||{}; const d=CIRCUITS.find(c=>c.id===id); const s=new Sim(d); if(opt.seq!==undefined) s.setSeq(opt.seq); const h=opt.half||6; s.auto={on:true,half:h};
+  if(opt.init) opt.init(s); const out=[]; for(let i=0;i<n;i++){ const tg=h+i*2*h-1; while(s.t<tg) s.step(); out.push(fn(s)); } return out; }
+{ const s=get('c06-p3'); const bad=[]; for(let k=0;k<8;k++){ const x=k>>2&1,y=k>>1&1,c=k&1; s.setInput('x',x); s.setInput('y',y); s.setInput('c',c); s.runToStable(); const n=x+y+c;
+    if(s.sig('o.y')!==(n>>1)||s.sig('x3.y')!==(n&1)) bad.push(k); } console.log('p3 FA', bad.length?'FAIL '+bad:'ok 8/8'); }
+const sumBits = s => [3,2,1,0].map(i=>str(s.sig('S.b'+i))).join('');
+console.log('6.43 Sum', cyc('c06-6.43', sumBits, 6).join(' '), '(4클럭 뒤 1101)');
+console.log('6.43 carry', cyc('c06-6.43', s=>str(s.sig('f.Q')), 6).join(''), ' s', cyc('c06-6.43', s=>str(s.sig('fa.s')), 6).join(''));
+console.log('6.47 Sum', cyc('c06-6.47', sumBits, 7).join(' '), '(5클럭 뒤 1101)');
+console.log('6.47 s', cyc('c06-6.47', s=>str(s.sig('fs.Q')), 7).join(''));
+{ const s=get('c06-6.52'); const r=s.runToStable(); console.log('6.52 steps', JSON.stringify(r), 'k', s.st.mm.k); }
+const cnt = s => ''+(s.sig('f0.Q')+2*s.sig('f1.Q')+4*s.sig('f2.Q'));
+for (const id of ['c06-6.64','c06-6.67','c06-6.68']) console.log(id, 'w=1', cyc(id, cnt, 10, {half:8}).join(''), ' seq', cyc(id, cnt, 13, {half:8, seq:true}).join(''));
+const gnt = s => s.sig('fI.Q')?'I':s.sig('f1.Q')?'1':s.sig('f2.Q')?'2':s.sig('f3.Q')?'3':'?';
+console.log('6.72 states', cyc('c06-6.72', gnt, 12).join(''), '(기대 II22I1I33I1I)');
+console.log('6.82 z', cyc('c06-6.82', s=>str(s.sig('mf2.Q')), 11).join(''), '(교과서 6.2: 00000100110)');
+console.log('6.83 z', cyc('c06-6.83', s=>str(s.sig('az.y')), 11).join(''), '(교과서 6.22: 00001001100)');
 process.exit(fail);
