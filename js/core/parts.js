@@ -183,6 +183,9 @@
     bbox(p) {
       let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
       for (const s of p.states) { x0 = Math.min(x0, s.x - 60); y0 = Math.min(y0, s.y - 70); x1 = Math.max(x1, s.x + 60); y1 = Math.max(y1, s.y + 70); }
+      // 제목과 아래 설명 글도 경계 안에 넣는다(상태도만 보기에서 잘리지 않게)
+      if (p.titleAt) { x0 = Math.min(x0, p.titleAt[0]); y0 = Math.min(y0, p.titleAt[1] - 10); }
+      if (p.noteAt) { x0 = Math.min(x0, p.noteAt[0]); y1 = Math.max(y1, p.noteAt[1] + 10); }
       return [x0, y0 - 20, x1 - x0, y1 - y0 + 20];
     },
     draw() { return ''; },
@@ -195,7 +198,9 @@
     },
     nextArc(p, sim, cur) {
       if (!cur) return null;
-      return p.arcs.find(a => a.f === cur.n && Object.entries(a.when || {}).every(([k, v]) => {
+      // need: 이 신호들이 0/1로 정해졌을 때만 이 화살표를 고른다(나머지 경우를 묶은 화살표가 X에서 잘못 켜지지 않게)
+      const known = k => { const v = sim.sig(k); return v === V0 || v === V1; };
+      return p.arcs.find(a => a.f === cur.n && (a.need || []).every(known) && Object.entries(a.when || {}).every(([k, v]) => {
         const sv = sim.sig(k);
         return Array.isArray(v) ? v.includes(sv) : sv === v;
       })) || null;
@@ -241,7 +246,11 @@
         s += `<circle class="fnode${here ? ' cur' : ''}${tgt && !here ? ' tgt' : ''}" cx="${st.x}" cy="${st.y}" r="${R}"/>`;
         s += `<text class="fname" x="${st.x}" y="${st.y + (st.out !== undefined ? -2 : 5)}" text-anchor="middle">${label(st.n)}</text>`;
         if (st.out !== undefined) s += `<text class="fout" x="${st.x}" y="${st.y + 14}" text-anchor="middle">${label(st.out)}</text>`;
-        if (p.showCode !== false) s += `<text class="fcode" x="${st.x}" y="${st.y - R - 5}" text-anchor="middle">${st.code}</text>`;
+        if (p.showCode !== false) {
+          // 위에서 들어오는 Reset 화살표와 겹치지 않게 코드 글자를 오른쪽으로 비킨다
+          const rd = p.resetDir || [0, -1], dodge = p.reset === st.n && rd[0] === 0 && rd[1] < 0;
+          s += `<text class="fcode" x="${st.x + (dodge ? 6 : 0)}" y="${st.y - R - 5}" text-anchor="${dodge ? 'start' : 'middle'}">${st.code}</text>`;
+        }
       }
       const note = cur ? `현재 상태 ${cur.n}` + (nx ? `, 다음 클럭에 ${nx.t}로` : '') : '현재 상태: 아직 모름(X)';
       s += `<text class="fnote" x="${p.noteAt ? p.noteAt[0] : 0}" y="${p.noteAt ? p.noteAt[1] : -30}">${note}</text>`;
@@ -279,9 +288,9 @@
           if (q.side === 'B') { y1 = T + h; y2 = T + h + ext; x1 = x2 = L + q.at; tx = x1; ty = T + h - 4; anc = 'middle'; bx = x1; by = T + h + 4; }
           if (q.bubble) {
             if (q.side === 'L') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${L - 8}" y2="${y1}"/>`; }
-            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y1}"/>`; }
+            else if (q.side === 'R') { s += `<line class="stub" x1="${L + w + 8}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }
             else if (q.side === 'T') { s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x1}" y2="${T - 8}"/>`; }
-            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x1}" y2="${y2}"/>`; }
+            else { s += `<line class="stub" x1="${x1}" y1="${T + h + 8}" x2="${x2}" y2="${y2}"/>`; }
             s += `<circle class="body" cx="${bx}" cy="${by}" r="4"/>`;
           } else s += `<line class="stub" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
           if (q.clk) s += `<path class="body nofill" d="M${L},${y1 - 6} L${L + 8},${y1} L${L},${y1 + 6}"/>`;
@@ -430,6 +439,169 @@
       return { out, st };
     }
   });
+
+  /* ---------- 06-2용 블록 ---------- */
+  // 전가산기 블록(6.43, 6.47): a, b, ci → s, co
+  P.FA = box({
+    w: () => 60, h: () => 70,
+    pinSpec() {
+      return [{ name: 'a', side: 'L', at: 15, dir: 'in' }, { name: 'b', side: 'L', at: 35, dir: 'in' }, { name: 'ci', side: 'L', at: 55, dir: 'in', text: 'c_{in}' },
+        { name: 's', side: 'R', at: 15, dir: 'out' }, { name: 'co', side: 'R', at: 55, dir: 'out', text: 'c_{out}' }];
+    },
+    title: () => 'FA',
+    eval(p, inp) {
+      const a = inp('a'), b = inp('b'), c = inp('ci');
+      return { out: { s: XOR([a, b, c]), co: OR([AND([a, b]), AND([a, c]), AND([b, c])]) } };
+    }
+  });
+
+  // n비트 시프트 레지스터(오른쪽으로 밀기, 6.39). 안의 칸에 지금 내용을 보여 준다.
+  // 핀: Load(p.load), D0.. (위쪽, p.load일 때), Sin(p.sin), C, 오른쪽 Q = 맨 아래 비트(직렬 출력). 숨은 출력 b0..b(n-1)은 파형용
+  const SHC = 56;
+  P.SHREG = box({
+    w: p => SHC * (p.bits || 4) + 16, h: () => 60,
+    init(p) { const n = p.bits || 4, v = p.initV || 0; return { b: Array.from({ length: n }, (_, i) => (v >> i) & 1) }; },
+    pinSpec(p) {
+      const n = p.bits || 4, a = [];
+      if (p.load) for (let i = 0; i < n; i++) a.push({ name: 'D' + i, side: 'T', at: 8 + SHC * (n - 1 - i) + SHC / 2, dir: 'in', text: '' });
+      if (p.sin) a.push({ name: 'Sin', side: 'L', at: 15, dir: 'in', text: '' });
+      if (p.load) a.push({ name: 'L', side: 'L', at: 30, dir: 'in', text: '' });
+      a.push({ name: 'C', side: 'L', at: 48, dir: 'in', clk: true, text: '' });
+      a.push({ name: 'Q', side: 'R', at: 30, dir: 'out', text: '' });
+      return a;
+    },
+    eval(p, inp, st) {
+      st = Object.assign({}, st, { b: st.b.slice() });
+      const n = p.bits || 4, c = norm(inp('C'));
+      if (st.lastC === V0 && c === V1) {
+        const ld = p.load ? norm(inp('L')) : V0;
+        if (ld === V1) for (let i = 0; i < n; i++) st.b[i] = norm(inp('D' + i));
+        else if (ld === VX) st.b = st.b.map(() => VX);
+        else { for (let i = 0; i < n - 1; i++) st.b[i] = st.b[i + 1]; st.b[n - 1] = p.sin ? norm(inp('Sin')) : V0; }
+      }
+      st.lastC = c;
+      const out = { Q: st.b[0] };
+      for (let i = 0; i < n; i++) out['b' + i] = st.b[i];
+      return { out, st };
+    }
+  });
+  (function () {
+    const base = P.SHREG.draw;
+    P.SHREG.draw = function (p, st) {
+      const n = p.bits || 4, w = this.w(p), L = -w / 2;
+      let s = base.call(this, p);
+      for (let k = 0; k < n; k++) {
+        const i = n - 1 - k, x = L + 8 + SHC * k, v = st && st.b ? st.b[i] : VX;
+        if (k) s += `<line class="stub" x1="${x}" y1="-18" x2="${x}" y2="18"/>`;
+        s += `<text class="regbit b${v === V0 ? 0 : v === V1 ? 1 : 'x'}" x="${x + SHC / 2}" y="6" text-anchor="middle">${G.L.str(v)}</text>`;
+        s += `<text class="pinlabel" x="${x + SHC / 2}" y="26" text-anchor="middle">${label((p.bitName || 'b') + '_' + i)}</text>`;
+      }
+      return s;
+    };
+  })();
+
+  /* ---------- ASM chart(그리기 전용, 6.81~6.83) ----------
+   * states: [{n, code, x, y, out}] 상태 상자, decs: [{x, y, cond}] 판단 상자, couts: [{x, y, out, st, when}] 조건 출력 상자
+   * links: [{pts:[[x,y],...], st, when, arrow}] 선. st 상태에 있고 when이 맞으면 강조. arcs: 다음 상태 계산용(FSM과 같은 형식) */
+  const matchWhen = (sim, when) => Object.entries(when || {}).every(([k, v]) => {
+    const sv = sim.sig(k);
+    return Array.isArray(v) ? v.includes(sv) : sv === v;
+  });
+  P.FSM.diagram = true;
+  P.ASM = {
+    kind: 'deco', delay: 0, diagram: true,
+    pins() { return []; },
+    bbox(p) {
+      let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+      const pts = [].concat(p.states, p.decs || [], p.couts || []).map(e => [e.x, e.y]);
+      for (const l of p.links) for (const q of l.pts) pts.push(q);
+      for (const [x, y] of pts) { x0 = Math.min(x0, x - 70); y0 = Math.min(y0, y - 40); x1 = Math.max(x1, x + 70); y1 = Math.max(y1, y + 40); }
+      if (p.titleAt) { x0 = Math.min(x0, p.titleAt[0]); y0 = Math.min(y0, p.titleAt[1] - 10); }
+      if (p.noteAt) { x0 = Math.min(x0, p.noteAt[0]); y1 = Math.max(y1, p.noteAt[1] + 10); }
+      return [x0, y0 - 30, x1 - x0, y1 - y0 + 50];
+    },
+    draw() { return ''; },
+    eval() { return { out: {} }; },
+    current(p, sim) { return P.FSM.current(p, sim); },
+    nextArc(p, sim, cur) { return P.FSM.nextArc(p, sim, cur); },
+    drawFsm(p, sim) {
+      const cur = this.current(p, sim), nx = this.nextArc(p, sim, cur);
+      const live = e => cur && e.st === cur.n && matchWhen(sim, e.when);
+      let s = '';
+      if (p.title) s += `<text class="note title" x="${p.titleAt ? p.titleAt[0] : 0}" y="${p.titleAt ? p.titleAt[1] : -10}">${label(p.title)}</text>`;
+      for (const l of p.links) {
+        const on = live(l);
+        s += `<path class="farc${on ? ' next' : ''}" d="M${l.pts.map(q => q[0] + ',' + q[1]).join(' L')}"${l.arrow === false ? '' : ` marker-end="url(#${on ? 'fhead-on' : 'fhead'})"`}/>`;
+      }
+      for (const t of p.labels || []) s += `<text class="flabel" x="${t[0]}" y="${t[1]}" text-anchor="middle">${label(t[2])}</text>`;
+      for (const st of p.states) {
+        const here = cur && cur.n === st.n, tgt = nx && nx.t === st.n && !here;
+        s += `<rect class="fnode${here ? ' cur' : ''}${tgt ? ' tgt' : ''}" x="${st.x - 45}" y="${st.y - 18}" width="90" height="36"/>`;
+        s += `<text class="fname" x="${st.x - 52}" y="${st.y - 22}" text-anchor="end">${label(st.n)}</text>`;
+        if (st.out) s += `<text class="fout" x="${st.x}" y="${st.y + 5}" text-anchor="middle">${label(st.out)}</text>`;
+        if (p.showCode !== false) s += `<text class="fcode" x="${st.x + 52}" y="${st.y - 22}">${st.code}</text>`;
+      }
+      for (const d of p.decs || []) {
+        s += `<path class="fnode" d="M${d.x - 34},${d.y} L${d.x},${d.y - 22} L${d.x + 34},${d.y} L${d.x},${d.y + 22} Z"/>`;
+        s += `<text class="fout" x="${d.x}" y="${d.y + 5}" text-anchor="middle">${label(d.cond)}</text>`;
+      }
+      for (const c of p.couts || []) {
+        s += `<rect class="fnode${live(c) ? ' cur' : ''}" x="${c.x - 36}" y="${c.y - 16}" width="72" height="32" rx="16"/>`;
+        s += `<text class="fout" x="${c.x}" y="${c.y + 5}" text-anchor="middle">${label(c.out)}</text>`;
+      }
+      const note = cur ? `현재 상태 ${cur.n}` + (nx ? `, 다음 클럭에 ${nx.t}로` : '') : '현재 상태: 아직 모름(X)';
+      s += `<text class="fnote" x="${p.noteAt ? p.noteAt[0] : 0}" y="${p.noteAt ? p.noteAt[1] : -30}">${note}</text>`;
+      return s;
+    }
+  };
+
+  /* ---------- 상태 최소화 분할 단계(6.51 → 6.52) ----------
+   * Space(1단계)마다 분할을 한 번 더 나눈다. 더 안 나뉘면 안정 상태 */
+  P.MINIM = {
+    kind: 'deco', delay: 1,
+    pins() { return []; },
+    bbox(p) { return [-10, -40, 760, 120 + 26 * p.rows.length + 40 * p.steps.length]; },
+    init() { return { k: 0 }; },
+    eval(p, inp, st) { const k = Math.min(st.k + 1, p.steps.length - 1); return { out: { k }, st: { k } }; },
+    draw(p, st) {
+      const k = st ? st.k : 0, step = p.steps[k];
+      const blk = {}; step.P.forEach((g, i) => { const ci = step.c ? step.c[i] : i; for (const c of g) blk[c] = ci; });
+      const cols = [0, 70, 150, 230, 300], RH = 26;
+      let s = `<text class="note title" x="0" y="-18">${label(p.title)}</text>`;
+      p.head.forEach((h, j) => { s += `<text class="mhead" x="${cols[j] + 30}" y="8" text-anchor="middle">${label(h)}</text>`; });
+      p.rows.forEach((r, i) => {
+        const y = 16 + i * RH;
+        r.forEach((c, j) => {
+          const g = j < 3 && blk[c] !== undefined ? ' pg' + (blk[c] % 4) : '';
+          const bad = step.mark && step.mark.includes(r[0]) && j === 0 ? ' bad' : '';
+          s += `<rect class="mcell${g}${bad}" x="${cols[j]}" y="${y}" width="60" height="${RH - 4}" rx="3"/>`;
+          s += `<text class="mtxt" x="${cols[j] + 30}" y="${y + 16}" text-anchor="middle">${label(c)}</text>`;
+        });
+      });
+      const X = 380;
+      p.steps.forEach((q, i) => {
+        if (i > k) return;
+        const y = 16 + i * 44, now = i === k;
+        let x = X + 40;
+        s += `<text class="mtxt${now ? ' now' : ''}" x="${X}" y="${y + 16}">${label('P_' + (i + 1))} =</text>`;
+        q.P.forEach((g, j) => {
+          const w = 16 + 12 * g.length;
+          s += `<rect class="mcell pg${(q.c ? q.c[j] : j) % 4}" x="${x}" y="${y}" width="${w}" height="22" rx="3"/><text class="mtxt" x="${x + w / 2}" y="${y + 16}" text-anchor="middle">(${g.join('')})</text>`;
+          x += w + 6;
+        });
+      });
+      const ny = 16 + Math.max(p.rows.length * RH, (k + 1) * 44) + 18;
+      s += `<text class="fnote" x="0" y="${ny}">${label(step.why)}</text>`;
+      if (step.result) {
+        const ry = ny + 22;
+        s += `<text class="note title" x="0" y="${ry + 14}">${label(step.result.title)}</text>`;
+        step.result.rows.forEach((r, i) => r.forEach((c, j) => {
+          s += `<rect class="mcell" x="${cols[j]}" y="${ry + 24 + i * RH}" width="60" height="${RH - 4}" rx="3"/><text class="mtxt" x="${cols[j] + 30}" y="${ry + 40 + i * RH}" text-anchor="middle">${label(c)}</text>`;
+        }));
+      }
+      return s;
+    }
+  };
 
   P._esc = esc;
   G.PARTS = P;

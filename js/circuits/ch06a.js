@@ -158,7 +158,7 @@
     };
   }
   const vehicleFsm = (x, y, bits) => ({
-    id: 'fsm', type: 'FSM', x, y, bits, title: '상태도 (그림 6.3)', titleAt: [-40, -78], noteAt: [-40, 210],
+    id: 'fsm', type: 'FSM', x, y, bits, title: '상태도 (그림 6.3)', titleAt: [-40, -78], noteAt: [-40, 250],
     states: [{ n: 'A', code: '00', out: 'z=0', x: 0, y: 0 }, { n: 'B', code: '01', out: 'z=0', x: 170, y: 0 }, { n: 'C', code: '10', out: 'z=1', x: 85, y: 140 }],
     arcs: [
       { f: 'A', t: 'A', label: 'w=0', when: { w: 0 }, loop: 'left' }, { f: 'A', t: 'B', label: 'w=1', when: { w: 1 }, bend: -0.15, lo: [0, -6] },
@@ -313,7 +313,7 @@
       g('DFF', 'f1', 300, 130, { init: V0 }), g('AND', 'a', 300, 230), g('DFF', 'f2', 420, 245, { init: V0 }),
       O('z', 540, 230), T('Y_1 = w', 220, 105), T('Y_2 = w·y_1', 330, 220), T('y_1', 340, 107), T('y_2', 460, 222),
       {
-        id: 'fsm', type: 'FSM', x: 680, y: 90, bits: ['f2.Q', 'f1.Q'], title: '같은 상태도, 할당만 다름 (6.16)', titleAt: [-40, -78], noteAt: [-40, 210],
+        id: 'fsm', type: 'FSM', x: 680, y: 90, bits: ['f2.Q', 'f1.Q'], title: '같은 상태도, 할당만 다름 (6.16)', titleAt: [-40, -78], noteAt: [-40, 250],
         states: [{ n: 'A', code: '00', out: 'z=0', x: 0, y: 0 }, { n: 'B', code: '01', out: 'z=0', x: 170, y: 0 }, { n: 'C', code: '11', out: 'z=1', x: 85, y: 140 }],
         arcs: [
           { f: 'A', t: 'A', label: 'w=0', when: { w: 0 }, loop: 'left' }, { f: 'A', t: 'B', label: 'w=1', when: { w: 1 }, bend: -0.15, lo: [0, -6] },
@@ -350,7 +350,7 @@
       O('z', 480, 345), T('y_1 (A)', 400, 112), T('y_2 (B)', 400, 227), T('y_3 (C)', 400, 337),
       T('Y_1 = w′', 190, 112), T('Y_2 = w·y_1', 250, 207), T('Y_3 = w·y_1′', 250, 317),
       {
-        id: 'fsm', type: 'FSM', x: 640, y: 120, bits: ['f3.Q', 'f2.Q', 'f1.Q'], title: '상태도 (6.3과 같음)', titleAt: [-40, -78], noteAt: [-40, 210],
+        id: 'fsm', type: 'FSM', x: 640, y: 120, bits: ['f3.Q', 'f2.Q', 'f1.Q'], title: '상태도 (6.3과 같음)', titleAt: [-40, -78], noteAt: [-40, 250],
         states: [{ n: 'A', code: '001', out: 'z=0', x: 0, y: 0 }, { n: 'B', code: '010', out: 'z=0', x: 170, y: 0 }, { n: 'C', code: '100', out: 'z=1', x: 85, y: 140 }],
         arcs: [
           { f: 'A', t: 'A', label: 'w=0', when: { w: 0 }, loop: 'left' }, { f: 'A', t: 'B', label: 'w=1', when: { w: 1 }, bend: -0.15, lo: [0, -6] },
@@ -378,4 +378,7 @@
     tries: ['진행하면서 세 FF 중 항상 하나만 1인지 확인', '6.8, 6.17과 z 파형이 같은지 비교'],
     lecture: '[전사 36] 원 핫 인코딩은 n개의 스테이트를 n비트로. 인코딩의 비효율을 대가로 설계가 단순해지는 부대 효과. 안 쓰는 스테이트들을 don\'t care로 처리하기 때문에 이퀘이션이 간단해진다.'
   });
+
+  // 06-2(ASM 차트)에서 같은 회로를 다시 쓰려고 내보냄
+  G.CH06A = { vehicleParts, vehicleFsm, vehicleTable, mealyFsm, W02 };
 })(window);
