@@ -443,21 +443,51 @@
 
   /* ---------- 06-2용 블록 ---------- */
   // 전가산기 블록(6.43, 6.47): a, b, ci → s, co
+  // arr: 교과서 배열 그림 모양(3.35, 3.41). a, b 위, c_in 오른쪽, c_out 왼쪽, s 아래 → 오른쪽이 아래 자리
+  // zero: 0으로 묶어 핀을 없앨 입력 목록(예: ['ci'])
   P.FA = box({
-    w: () => 60, h: () => 70,
-    pinSpec() {
-      return [{ name: 'a', side: 'L', at: 15, dir: 'in' }, { name: 'b', side: 'L', at: 35, dir: 'in' }, { name: 'ci', side: 'L', at: 55, dir: 'in', text: 'c_{in}' },
-        { name: 's', side: 'R', at: 15, dir: 'out' }, { name: 'co', side: 'R', at: 55, dir: 'out', text: 'c_{out}' }];
+    w: () => 60, h: p => p.arr ? 50 : 70,
+    pinSpec(p) {
+      const z = p.zero || [];
+      const a = p.arr
+        ? [{ name: 'b', side: 'T', at: 15, dir: 'in' }, { name: 'a', side: 'T', at: 45, dir: 'in' }, { name: 'ci', side: 'R', at: 35, dir: 'in', text: '' },
+          { name: 'co', side: 'L', at: 35, dir: 'out', text: '' }, { name: 's', side: 'B', at: 30, dir: 'out', text: '' }]
+        : [{ name: 'a', side: 'L', at: 15, dir: 'in' }, { name: 'b', side: 'L', at: 35, dir: 'in' }, { name: 'ci', side: 'L', at: 55, dir: 'in', text: 'c_{in}' },
+          { name: 's', side: 'R', at: 15, dir: 'out' }, { name: 'co', side: 'R', at: 55, dir: 'out', text: 'c_{out}' }];
+      return a.filter(q => !z.includes(q.name));
     },
     title: () => 'FA',
     eval(p, inp) {
-      const a = inp('a'), b = inp('b'), c = inp('ci');
+      const z = p.zero || [], get = n => z.includes(n) ? V0 : inp(n);
+      const a = get('a'), b = get('b'), c = get('ci');
       return { out: { s: XOR([a, b, c]), co: OR([AND([a, b]), AND([a, c]), AND([b, c])]) } };
     }
   });
 
+  (function () {
+    const base = P.FA.draw;
+    P.FA.draw = function (p, st, val) {
+      let s = base.call(this, p, st, val);
+      if (p.arr) for (const n of p.zero || []) {
+        if (n === 'ci') s += `<text class="pinlabel" x="36" y="14">0</text>`;
+        if (n === 'b') s += `<text class="pinlabel" x="-15" y="-29" text-anchor="middle">0</text>`;
+      }
+      return s;
+    };
+  })();
+
+  /* 계산 보기(그리기 전용): 회로 정의의 render(sim, label, esc)가 SVG 문자열을 돌려준다. 손 계산 표, IEEE 비트 칸 등 */
+  P.CALC = {
+    kind: 'deco', delay: 0,
+    pins() { return []; },
+    bbox(p) { return p.box || [0, 0, 300, 200]; },
+    draw() { return ''; },
+    eval() { return { out: {} }; },
+    drawFsm(p, sim) { return p.render(sim, label, esc); }
+  };
+
   // n비트 시프트 레지스터(오른쪽으로 밀기, 6.39). 안의 칸에 지금 내용을 보여 준다.
-  // 핀: Load(p.load), D0.. (위쪽, p.load일 때), Sin(p.sin), C, 오른쪽 Q = 맨 아래 비트(직렬 출력). 숨은 출력 b0..b(n-1)은 파형용
+  // 핀: Load(p.load), D0.. (위쪽, p.load일 때), Sin(p.sin), C, 오른쪽 Q = 맨 아래 비트(직렬 출력). 숨은 출력 b0..(n-1)은 파형용
   const SHC = 56;
   P.SHREG = box({
     w: p => SHC * (p.bits || 4) + 16, h: () => 60,
