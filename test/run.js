@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 const {Sim,CIRCUITS,Render,Wave,L}=ctx;
 let fail=0;
@@ -62,4 +62,19 @@ const gnt = s => s.sig('fI.Q')?'I':s.sig('f1.Q')?'1':s.sig('f2.Q')?'2':s.sig('f3
 console.log('6.72 states', cyc('c06-6.72', gnt, 12).join(''), '(기대 II22I1I33I1I)');
 console.log('6.82 z', cyc('c06-6.82', s=>str(s.sig('mf2.Q')), 11).join(''), '(교과서 6.2: 00000100110)');
 console.log('6.83 z', cyc('c06-6.83', s=>str(s.sig('az.y')), 11).join(''), '(교과서 6.22: 00001001100)');
+// ---- 07 ----
+{ const s=get('c07-7.1'); const o=[]; for(const [e,w] of [[0,0],[0,1],[1,0],[1,1]]){ s.setInput('e',e); s.setInput('w',w); s.runToStable(); o.push(`${e}${w}:`+['t1','t2','t3','t4','sw'].map(k=>str(s.sig(k+'.y'))).join('')); }
+  console.log('7.1 e w: 기본 low 반전 반전low 스위치', o.join(' '), '(기대 00:Z0Z1Z 01:Z1Z0Z 10:0Z1Z0 11:1Z0Z1)'); }
+{ const s=get('c07-p4'); let bad=0; for(let k=0;k<8;k++){ const a=k>>2&1,i0=k>>1&1,i1=k&1; s.setInput('A',a); s.setInput('I0',i0); s.setInput('I1',i1); s.runToStable(); const want=a?i1:i0; if(s.sig('n')!==want||s.sig('or.y')!==want) bad++; } console.log('p4 MUX', bad?'FAIL '+bad:'ok 8/8'); }
+{ const s=get('c07-7.3'); const R=(r)=>str(s.sig('f'+r+'1.Q'))+str(s.sig('f'+r+'0.Q')); const bus=()=>str(s.sig('B1'))+str(s.sig('B0'));
+  s.runToStable(); const z=bus(); s.setInput('R1out',1); s.setInput('R2in',1); s.runToStable(); const b1=bus();
+  s.setInput('Clock',1); s.runToStable(); s.setInput('Clock',0); s.setInput('R1out',0); s.setInput('R2in',0); s.runToStable();
+  const r2=R('R2'); const s2=get('c07-7.3'); s2.setInput('R1out',1); s2.setInput('R2out',1); s2.runToStable();
+  const conf=str(s2.sig('B1'))+str(s2.sig('B0')), cf=Object.values(s2.conflict).filter(Boolean).length;
+  console.log('7.3 bus idle', z, 'R1out', b1, 'R2 after copy', r2, '(기대 ZZ 01 01) / R1=01,R2=10 둘 다 out:', conf, 'conflict', cf, '(기대 XX 2)'); }
+console.log('p7 R1R2R3', cyc('c07-p7', s=>''+str(s.sig('R1.Q0'))+str(s.sig('R2.Q0'))+str(s.sig('R3.Q0')), 11, {seq:true}).join(' '));
+console.log('6.30 z', cyc('c07-6.30', s=>str(s.sig('t2.y')), 11).join(''), '(교과서 6.2: 00000100110)');
+{ const s=get('c07-p11'); let bad=0; const f1=(a,b,c)=>(a&b)|(a&(1-c))|((1-a)&(1-b)&c), f2=(a,b,c)=>(a&b)|((1-a)&(1-b)&c)|(a&c);
+  for(let m=0;m<8;m++){ const a=m>>2&1,b=m>>1&1,c=m&1; s.setInput('x1',a); s.setInput('x2',b); s.setInput('x3',c); s.runToStable();
+    for(const id of ['rom','pal','pla']) if(s.sig(id+'.f0')!==f1(a,b,c)||s.sig(id+'.f1')!==f2(a,b,c)) bad++; } console.log('p11 ROM/PAL/PLA', bad?'FAIL '+bad:'ok 24/24'); }
 process.exit(fail);

@@ -162,6 +162,12 @@ small { color: var(--muted); font-weight: normal; }
 #canvas .mtxt { font: 14px var(--serif); fill: var(--ink); }
 #canvas .mtxt.now { font-weight: 700; }
 #canvas .mhead { font: 12px var(--sans); fill: var(--muted); }
+/* 07: tri-state 스위치, Z 표시, 프로그래머블 배열 */
+#canvas .ledtxt { font: 700 11px var(--sans); fill: #555; }
+#canvas .sw { stroke-width: 2.2; }
+#canvas .pldbg { fill: #f7f9fb; stroke: var(--rule); }
+#canvas .xmark { font: 700 15px var(--sans); fill: var(--ink); }
+#canvas .fxdot { fill: var(--ink); }
 
 /* 파형 */
 #wavePane { grid-area: wave; border-top: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }
