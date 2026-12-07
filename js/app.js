@@ -177,7 +177,7 @@
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const p of fsm) {
         const [bx, by, bw, bh] = p.T.bbox(p);
-        x0 = Math.min(x0, p.x + bx); y0 = Math.min(y0, p.y + by); x1 = Math.max(x1, p.x + bx + bw); y1 = Math.max(y1, p.y + bh);
+        x0 = Math.min(x0, p.x + bx); y0 = Math.min(y0, p.y + by); x1 = Math.max(x1, p.x + bx + bw); y1 = Math.max(y1, p.y + by + bh);
       }
       return [x0 - 50, y0 - 20, x1 - x0 + 100, y1 - y0 + 50];
     }
