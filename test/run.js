@@ -1,8 +1,8 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch03.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch03.js','js/circuits/ch04.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
-const {Sim,CIRCUITS,Render,Wave,L}=ctx;
+const {Sim,CIRCUITS,Render,Wave,L,SEG7}=ctx;
 let fail=0;
 for(const d of CIRCUITS){
   try{ const s=new Sim(d); Render.render(s,{showVals:true}); Render.bounds(s);
@@ -104,4 +104,36 @@ for (const [id,o] of [['c03-3.16','o'],['c03-3.17','O']]) {
     if(s.sig('dor.y')!==(t>9?1:0)||rd(s,sR)!==t%10) bad++; }
   setv(s,'x',4,8); setv(s,'y',4,9); s.setInput('cin',0); s.runToStable(); console.log('3.41 BCD 200가지', bad?'FAIL '+bad:'ok', ' 8+9 → carry', s.sig('dor.y'), 'S', rd(s,sR)); }
 { const s=get('c03-gray'); let bad=0; for(let b=0;b<16;b++){ setv(s,'b',4,b); s.runToStable(); if(rd(s,['x0.y','x1.y','x2.y','b3'])!==(b^(b>>1))) bad++; } console.log('Gray 16가지', bad?'FAIL '+bad:'ok'); }
+// ---- 04: 입력 조합을 모두 넣어 기대값과 비교 ----
+function exh(id, ins, fn){ const s=get(id); let bad=0, first=''; const n=ins.length;
+  for(let k=0;k<(1<<n);k++){ const v={}; ins.forEach((x,i)=>{ v[x]=(k>>i)&1; s.setInput(x,v[x]); }); s.runToStable();
+    const exp=fn(v); for(const [r,e] of Object.entries(exp)) if(s.sig(r)!==e){ bad++; if(!first) first=`${JSON.stringify(v)} ${r}=${s.sig(r)} 기대 ${e}`; } }
+  console.log(id, (1<<n)+'가지', bad?'FAIL '+bad+' '+first:'ok'); if(bad) fail++; }
+const mj=(a,b,c)=>(a&b)|(a&c)|(b&c);
+exh('c04-4.1',['s','w0','w1'],v=>{const f=v.s?v.w1:v.w0; return {'o.y':f,'n':f};});
+const mux4=v=>v['w'+(v.s1*2+v.s0)];
+exh('c04-4.2',['s0','s1','w0','w1','w2','w3'],v=>({'o.y':mux4(v)}));
+exh('c04-4.3',['s0','s1','w0','w1','w2','w3'],v=>({'m2.y':mux4(v)}));
+{ const s=get('c04-4.4'); let bad=0; for(let sel=0;sel<16;sel++) for(let pat=0;pat<4;pat++){ for(let n=0;n<16;n++) s.setInput('w'+n,(n*7+pat*5+n*n)%3===0?1:0);
+  [0,1,2,3].forEach(j=>s.setInput('s'+j,(sel>>j)&1)); s.runToStable(); const want=((sel*7+pat*5+sel*sel)%3===0)?1:0; if(s.sig('M.y')!==want) bad++; }
+  console.log('c04-4.4 64가지', bad?'FAIL '+bad:'ok'); if(bad) fail++; }
+exh('c04-4.5',['s','x1','x2'],v=>({'m1.y':v.s?v.x2:v.x1,'m2.y':v.s?v.x1:v.x2}));
+exh('c04-4.6',['w1','w2'],v=>({'m.y':v.w1^v.w2,'m2.y':v.w1^v.w2}));
+exh('c04-4.7',['a','b','c'],v=>({'m8.y':mj(v.a,v.b,v.c),'m4.y':mj(v.a,v.b,v.c)}));
+exh('c04-4.8',['w1','w2','w3'],v=>({'m2.y':v.w1^v.w2^v.w3}));
+exh('c04-4.9',['w1','w2','w3'],v=>({'m.y':v.w1^v.w2^v.w3}));
+exh('c04-4.10',['w1','w2','w3'],v=>({'m.y':mj(v.w1,v.w2,v.w3)}));
+exh('c04-4.11',['w1','w2','w3'],v=>{const f=((1-v.w1)&(1-v.w3))|(v.w1&v.w2)|(v.w1&v.w3); return {'m.y':f,'mb.y':f};});
+exh('c04-4.12',['w1','w2','w3'],v=>({'mC.y':mj(v.w1,v.w2,v.w3)}));
+exh('c04-4.13',['w0','w1'],v=>{const o={}; for(let k=0;k<4;k++) o['a'+k+'.y']=(v.w1*2+v.w0)===k?1:0; return o;});
+exh('c04-4.14',['w0','w1','En'],v=>{const o={}; for(let k=0;k<4;k++) o['a'+k+'.y']=v.En&&(v.w1*2+v.w0)===k?1:0; return o;});
+exh('c04-4.15',['w0','w1','w2','En'],v=>{const o={}, c=v.w2*4+v.w1*2+v.w0; for(let k=0;k<8;k++) o[(k<4?'D0':'D1')+'.y'+(k%4)]=v.En&&c===k?1:0; return o;});
+exh('c04-4.16',['w0','w1','w2','w3','En'],v=>{const o={}, c=v.w3*8+v.w2*4+v.w1*2+v.w0; for(let k=0;k<16;k++) o['D'+(k>>2)+'.y'+(k&3)]=v.En&&c===k?1:0; return o;});
+exh('c04-4.17',['s0','s1','w0','w1','w2','w3'],v=>({'o.y':mux4(v)}));
+exh('c04-p29',['x','y','z'],v=>{const t=v.x+v.y+v.z; return {'oc.y':t>>1,'os.y':t&1};});
+{ const s=get('c04-4.19'); let bad=0; [0,1,2,3].forEach(k=>{ [0,1,2,3].forEach(j=>s.setInput('w'+j,j===k?1:0)); s.runToStable(); if(s.sig('o0.y')!==(k&1)||s.sig('o1.y')!==(k>>1)) bad++; });
+  console.log('c04-4.19 one-hot 4가지', bad?'FAIL '+bad:'ok'); if(bad) fail++; }
+exh('c04-4.20',['w0','w1','w2','w3'],v=>{ const hi=v.w3?3:v.w2?2:v.w1?1:v.w0?0:-1, o={'z.y':hi>=0?1:0}; if(hi>=0){ o['o1.y']=hi>>1; o['o0.y']=hi&1; } return o; });
+exh('c04-4.21',['w0','w1','w2','w3'],v=>{ const n=v.w3*8+v.w2*4+v.w1*2+v.w0, o={}; 'abcdefg'.split('').forEach((c,k)=>o['h.'+c]=+SEG7[n][k]); return o; });
+exh('c04-4.22',['a0','a1','a2','a3','b0','b1','b2','b3'],v=>{ const A=v.a3*8+v.a2*4+v.a1*2+v.a0, B=v.b3*8+v.b2*4+v.b1*2+v.b0; return {'eq.y':A===B?1:0,'gt.y':A>B?1:0,'lt.y':A<B?1:0}; });
 process.exit(fail);

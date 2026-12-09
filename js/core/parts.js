@@ -783,6 +783,79 @@
     }
   };
 
+  /* ---------- 04용 블록 ---------- */
+  // 같은 값이면 그 값, 아니면 X (선택 신호가 X일 때)
+  const agree = vs => vs.every(v => v === vs[0]) && (vs[0] === V0 || vs[0] === V1) ? vs[0] : VX;
+  // 2^n:1 MUX 블록(사다리꼴). sel = 선택 비트 수, pitch = 입력 간격. 선택 핀 아래쪽: 왼쪽부터 s_{n-1} … s_0
+  P.MUXB = box({
+    w: () => 50, h: p => (p.pitch || 20) * (1 << (p.sel || 2)) + 20,
+    pinSpec(p) {
+      const n = p.sel || 2, N = 1 << n, pt = p.pitch || 20, a = [];
+      for (let k = 0; k < N; k++) a.push({ name: 'i' + k, side: 'L', at: 10 + pt / 2 + pt * k, dir: 'in', text: k.toString(2).padStart(n, '0') });
+      for (let j = 0; j < n; j++) a.push({ name: 's' + (n - 1 - j), side: 'B', at: 25 + (j - (n - 1) / 2) * 14, dir: 'in', text: '' });
+      a.push({ name: 'y', side: 'R', at: this.h(p) / 2, dir: 'out', text: '' });
+      return a;
+    },
+    eval(p, inp) {
+      const n = p.sel || 2, N = 1 << n;
+      let cand = [];
+      for (let k = 0; k < N; k++) {
+        let ok = true;
+        for (let j = 0; j < n; j++) { const s = norm(inp('s' + j)); if (s !== VX && s !== ((k >> j) & 1)) { ok = false; break; } }
+        if (ok) cand.push(norm(inp('i' + k)));
+      }
+      return { out: { y: cand.length === 1 ? cand[0] : agree(cand) } };
+    }
+  });
+  (function () {
+    const base = P.MUXB.draw;
+    P.MUXB.draw = function (p) {
+      const w = this.w(p), h = this.h(p), L = -w / 2, T = -h / 2, n = p.sel || 2;
+      let s = base.call(this, p).replace(/<rect class="body"[^>]*\/>/, `<path class="body" d="M${L},${T} L${L + w},${T + 12} L${L + w},${T + h - 12} L${L},${T + h} Z"/>`);
+      for (let j = 0; j < n; j++) s += `<text class="pinlabel" x="${L + 25 + (j - (n - 1) / 2) * 14}" y="${-T + 24}" text-anchor="middle">${label('s_' + (n - 1 - j))}</text>`;
+      return s;
+    };
+  })();
+
+  // n:2^n 디코더 블록. en이면 En 핀(0이면 모든 출력 0)
+  P.DEC = box({
+    w: () => 60, h: p => 20 * (1 << (p.n || 2)) + 20,
+    pinSpec(p) {
+      const n = p.n || 2, N = 1 << n, a = [];
+      for (let j = 0; j < n; j++) a.push({ name: 'w' + j, side: 'L', at: 20 + 20 * j, dir: 'in', text: p.wl ? p.wl[j] : 'w_' + j });
+      if (p.en) a.push({ name: 'En', side: 'L', at: this.h(p) - 15, dir: 'in', text: 'En' });
+      for (let k = 0; k < N; k++) a.push({ name: 'y' + k, side: 'R', at: 20 + 20 * k, dir: 'out', text: 'y_' + k });
+      return a;
+    },
+    eval(p, inp) {
+      const n = p.n || 2, N = 1 << n, en = p.en ? norm(inp('En')) : V1, out = {};
+      let code = 0, x = false;
+      for (let j = 0; j < n; j++) { const v = norm(inp('w' + j)); if (v === VX) x = true; else code |= v << j; }
+      for (let k = 0; k < N; k++) out['y' + k] = en === V0 ? V0 : (x || en === VX) ? VX : (k === code ? V1 : V0);
+      return { out };
+    }
+  });
+
+  // 16진수 → 7세그먼트 코드 변환기(그림 4.21의 진리표를 그대로). 출력 a~g
+  const SEG7 = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011', '1110111', '0011111', '1001110', '0111101', '1001111', '1000111'];
+  P.HEX7 = box({
+    w: () => 70, h: () => 200,
+    pinSpec() {
+      const a = [];
+      for (let j = 0; j < 4; j++) a.push({ name: 'w' + j, side: 'L', at: 40 + 40 * j, dir: 'in', text: 'w_' + j });
+      'abcdefg'.split('').forEach((c, k) => a.push({ name: c, side: 'R', at: 25 + 25 * k, dir: 'out' }));
+      return a;
+    },
+    eval(p, inp) {
+      let v = 0, x = false;
+      for (let j = 0; j < 4; j++) { const b = norm(inp('w' + j)); if (b === VX) x = true; else v |= b << j; }
+      const out = {};
+      'abcdefg'.split('').forEach((c, k) => { out[c] = x ? VX : +SEG7[v][k]; });
+      return { out };
+    }
+  });
+  G.SEG7 = SEG7;
+
   P._esc = esc;
   G.PARTS = P;
 })(window);

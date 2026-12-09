@@ -173,6 +173,8 @@ small { color: var(--muted); font-weight: normal; }
 #canvas .mtxt.cb1 { fill: var(--w1); } #canvas .mtxt.cb0 { fill: var(--w0); }
 #canvas .bitcell { fill: #fff; stroke: var(--rule); } #canvas .bitcell.cs { fill: #fde4e1; } #canvas .bitcell.ce { fill: #e2f3e6; } #canvas .bitcell.cm { fill: #e3ecfa; }
 #canvas .hlring { fill: none; stroke: var(--pend); stroke-width: 2.4; }
+/* 04: 7세그먼트 표시기 */
+#canvas .seg { fill: #eef1f4; stroke: #cdd5de; } #canvas .seg.on { fill: var(--w1); stroke: #a40d14; }
 
 /* 파형 */
 #wavePane { grid-area: wave; border-top: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }
