@@ -36,7 +36,7 @@
 - 다음 단계에 출력이 바뀔 게이트는 주황색으로 미리 표시됩니다.
 
 ## 진행 상황
-- [x] Logic05 플립플롭·레지스터·카운터 16개 (SR latch, gated D latch, master-slave D FF, 5.10, 5.11, T/JK FF, shift register, 비동기·동기 카운터, mod-6 동기/비동기 리셋 등)
+- [x] Logic05 플립플롭·레지스터·카운터 31개 (SR/JK latch, gated D latch, setup/hold 위반, master-slave D FF, clear/preset FF, 5.10, 5.11, T/JK/SR FF, 레지스터, shift register와 parallel access, 비동기·동기 카운터, enable/clear, 카운터 설계(T/D, 6.71), D FF 카운터와 parallel load, mod-6 동기/비동기 리셋, 2자리 BCD, ring, Johnson, clock skew)
 - [x] Logic06-1 순차회로 9개 (분석 6.75 D·6.77 JK·6.79 D+T, 차량 속도 Moore 6.8, Mealy 6.26, Moore vs Mealy 비교, swap 제어 6.15, 상태 할당 6.17, one-hot 6.20) — z 출력이 교과서 그림 6.2, 6.22와 같은지 테스트로 확인
 - [x] Logic06-2 10개 (전가산기 게이트 회로, 직렬 가산기 Mealy 6.43·Moore 6.47, 상태 최소화 분할 6.51→6.52, 입력 있는 mod-8 카운터 D 6.64·JK 6.67·인수분해 6.68, arbiter 6.72, ASM chart 6.82·6.83) — Sum 1101, 분할 7→4 상태, ASM의 z가 그림 6.2·6.22와 같은지 테스트로 확인
 - [x] Logic07 6개 (tri-state 변형 4가지 + 등가 스위치 7.1, tri-state 2:1 MUX, 레지스터-버스 연결 7.3, swap 시스템을 버스 위에서, CPLD 구현 6.30, ROM/PAL/PLA) — 버스 충돌, swap 결과, CPLD의 z가 그림 6.2와 같은지 테스트로 확인

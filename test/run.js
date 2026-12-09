@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console}; ctx.window=ctx; vm.createContext(ctx);
-for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch03.js','js/circuits/ch04.js','js/circuits/ch05.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
+for(const f of ['logic','parts','sim','render','wave'].map(n=>'js/core/'+n+'.js').concat(['js/circuits/catalog.js','js/circuits/ch03.js','js/circuits/ch04.js','js/circuits/ch05.js','js/circuits/ch05b.js','js/circuits/ch06a.js','js/circuits/ch06b.js','js/circuits/ch07.js']))
   vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 const {Sim,CIRCUITS,Render,Wave,L,SEG7}=ctx;
 let fail=0;
@@ -136,4 +136,42 @@ exh('c04-p29',['x','y','z'],v=>{const t=v.x+v.y+v.z; return {'oc.y':t>>1,'os.y':
 exh('c04-4.20',['w0','w1','w2','w3'],v=>{ const hi=v.w3?3:v.w2?2:v.w1?1:v.w0?0:-1, o={'z.y':hi>=0?1:0}; if(hi>=0){ o['o1.y']=hi>>1; o['o0.y']=hi&1; } return o; });
 exh('c04-4.21',['w0','w1','w2','w3'],v=>{ const n=v.w3*8+v.w2*4+v.w1*2+v.w0, o={}; 'abcdefg'.split('').forEach((c,k)=>o['h.'+c]=+SEG7[n][k]); return o; });
 exh('c04-4.22',['a0','a1','a2','a3','b0','b1','b2','b3'],v=>{ const A=v.a3*8+v.a2*4+v.a1*2+v.a0, B=v.b3*8+v.b2*4+v.b1*2+v.b0; return {'eq.y':A===B?1:0,'gt.y':A>B?1:0,'lt.y':A<B?1:0}; });
+// ---- 05 나머지 ----
+function mget(id){ const s=get(id); s.auto=null; return s; }
+function pulse(s, ck){ ck=ck||'Clock'; s.runToStable(); s.setInput(ck,1); s.runToStable(); s.setInput(ck,0); s.runToStable(); }
+function chk(name, ok, info){ console.log(name, ok?'ok':'FAIL', info||''); if(!ok) fail++; }
+{ const s=mget('c05-p8'); s.setInput('J',1); s.runToStable(); const a=s.sig('nB.y'); s.setInput('J',0); s.setInput('K',1); s.runToStable(); const b=s.sig('nB.y');
+  s.setInput('J',1); const r=s.runToStable(); chk('p8 JK latch set/reset/진동', a===1&&b===0&&!r.stable, `set ${a} reset ${b} J=K=1 ${JSON.stringify(r)}`); }
+{ const s=mget('c05-p12'); s.setInput('D',1); s.setInput('Clock',1); s.step(); s.step(); const x=s.sig('f.Q');
+  const s2=mget('c05-p12'); s2.setInput('D',1); for(let i=0;i<3;i++) s2.step(); s2.setInput('Clock',1); s2.runToStable(); chk('p12 setup 위반 X / 정상 1', x===2 && s2.sig('f.Q')===1, `위반 ${str(x)} 정상 ${str(s2.sig('f.Q'))}`); }
+{ const s=mget('c05-5.12'); s.setInput('D',1); s.setInput('Clock',1); s.runToStable(); const a=s.sig('q.y'); s.setInput('Clock',0); s.runToStable(); const b=s.sig('q.y');
+  s.setInput('Clr',0); s.runToStable(); const c=s.sig('q.y'); s.setInput('Clr',1); s.setInput('D',0); s.setInput('Pre',0); s.runToStable(); const d=s.sig('q.y');
+  chk('5.12 MS(하강 에지)+clear/preset', a===0&&b===1&&c===0&&d===1, `clk1 ${a} clk0 ${b} clr ${c} pre ${d}`); }
+{ const s=mget('c05-5.13'); s.setInput('D',1); s.runToStable(); s.setInput('Clock',1); s.runToStable(); const a=s.sig('g5.y'), a2=s.sig('f2.Q');
+  s.setInput('D',0); s.runToStable(); const b=s.sig('g5.y'); s.setInput('Clock',0); s.runToStable(); s.setInput('Clr',0); s.runToStable(); const c=s.sig('g5.y'), c2=s.sig('f2.Q');
+  s.setInput('Clock',1); s.runToStable(); const c3=s.sig('f2.Q'); s.setInput('Clock',0); s.setInput('Clr',1); s.setInput('Pre',0); s.runToStable(); const d=s.sig('g5.y');
+  chk('5.13 에지 FF + 비동기/동기 clear', a===1&&a2===1&&b===1&&c===0&&c2===1&&c3===0&&d===1, `↑ ${a}/${a2}, D변화 ${b}, clr ${c}/동기 ${c2}→↑ ${c3}, pre ${d}`); }
+{ const s=mget('c05-p32'); s.setInput('S',1); pulse(s); const a=s.sig('sQ.y'); s.setInput('S',0); s.setInput('R',1); s.setInput('Clock',1); s.runToStable(); const b=s.sig('sQ.y'); s.setInput('Clock',0); s.runToStable(); s.setInput('R',0); pulse(s); const c=s.sig('sQ.y');
+  chk('p32 SR FF set/reset/hold', a===1&&b===0&&c===0, `set ${a} reset ${b} hold ${c}`); }
+{ const s=mget('c05-p36'); pulse(s); chk('p36 레지스터 1101 저장', rd(s,['f0.Q','f1.Q','f2.Q','f3.Q'])===13); }
+{ const s=mget('c05-5.18'); const Q=()=>[3,2,1,0].map(i=>s.sig('f'+i+'.Q')).join(''); s.setInput('SL',1); pulse(s); const a=Q(); s.setInput('SL',0); s.setInput('SI',0); pulse(s); const b=Q(); pulse(s); const c=Q();
+  chk('5.18 load/shift', a==='1101'&&b==='0110'&&c==='0011', `${a} ${b} ${c}`); }
+{ const s=mget('c05-5.22'); const n=()=>rd(s,['f0.Q','f1.Q','f2.Q','f3.Q']); const o=[]; for(let i=0;i<5;i++){ pulse(s); o.push(n()); } s.setInput('En',0); pulse(s); o.push(n()); s.setInput('Clr',0); s.runToStable(); o.push(n());
+  chk('5.22 세기/멈춤/clear', o.join(',')==='1,2,3,4,5,5,0', o.join(',')); }
+{ const s=mget('c05-p51'); const o=[]; for(let i=0;i<9;i++){ pulse(s); o.push(rd(s,['tA.Q','tB.Q','tC.Q'])+'/'+rd(s,['dA.Q','dB.Q','dC.Q'])+'/'+rd(s,['dC.Q','dB.Q','dA.Q'])); }
+  chk('p51 T판/D판/6.71', o.join(' ')==='1/1/4 2/2/2 3/3/6 4/4/1 5/5/5 6/6/3 7/7/7 0/0/0 1/1/4', o.join(' ')); }
+for (const id of ['c05-5.23','c05-5.24']) { const s=mget(id); const n=()=>rd(s,['f0.Q','f1.Q','f2.Q','f3.Q']); const o=[];
+  if(id==='c05-5.24'){ s.setInput('Ld',1); pulse(s); o.push(n()); s.setInput('Ld',0); }
+  for(let i=0;i<8;i++){ pulse(s); o.push(n()); } chk(id+' 세기', o.join(',')===(id==='c05-5.24'?'9,10,11,12,13,14,15,0,1':'1,2,3,4,5,6,7,8'), o.join(',')); }
+{ const s=mget('c05-5.23'); const n=()=>rd(s,['f0.Q','f1.Q','f2.Q','f3.Q']); for(let i=0;i<15;i++) pulse(s); s.runToStable(); chk('5.23 15에서 Z=1', n()===15&&s.sig('a4.y')===1); }
+{ const s=mget('c05-5.27'); const v=()=>rd(s,['B1.Q0','B1.Q1','B1.Q2','B1.Q3'])*10+rd(s,['B0.Q0','B0.Q1','B0.Q2','B0.Q3']); let bad=0, prev=v();
+  for(let i=0;i<205;i++){ pulse(s); const c=v(); if(c!==(prev+1)%100) bad++; prev=c; } s.setInput('Clear',1); pulse(s); chk('5.27 BCD 00~99 반복(205클럭) + Clear', bad===0&&v()===0, `틀린 전이 ${bad}`); }
+{ const s=mget('c05-5.28'); const q=()=>[0,1,2,3].map(k=>s.sig('f'+k+'.Q')).join(''), t=()=>[0,1,2,3].map(k=>s.sig('dec.y'+k)).join(''); const o=[q()+'|'+t()];
+  for(let i=0;i<5;i++){ pulse(s); o.push(q()+'|'+t()); } chk('5.28 ring (a)|(b)', o.join(' ')==='1000|1000 0100|0100 0010|0010 0001|0001 1000|1000 0100|0100', o.join(' ')); }
+{ const s=mget('c05-5.29'); const q=()=>[0,1,2,3].map(k=>s.sig('f'+k+'.Q')).join(''); const o=[q()]; for(let i=0;i<8;i++){ pulse(s); o.push(q()); }
+  chk('5.29 Johnson', o.join(' ')==='0000 1000 1100 1110 1111 0111 0011 0001 0000', o.join(' ')); }
+{ const s=mget('c05-5.68'); s.setInput('D',1); s.runToStable(); pulse(s); chk('5.68 skew: 한 에지에 Q2(skew)=1, 정상=0', s.sig('f2.Q')===1&&s.sig('f3.Q')===0, `skew ${s.sig('f2.Q')} 정상 ${s.sig('f3.Q')}`); }
+{ const ids=['c05-p8','c05-p12','c05-5.12','c05-5.13','c05-p32','c05-p36','c05-5.18','c05-5.22','c05-p51','c05-5.23','c05-5.24','c05-5.27','c05-5.28','c05-5.29','c05-5.68']; const bad=[];
+  for(const id of ids){ const s=mget(id); for(let i=0;i<12;i++) s.step(); const xs=Object.entries(s.out).filter(([k,v])=>v===2).map(([k])=>k); if(!s.isStable()||xs.length) bad.push(id+(xs.length?' X:'+xs.slice(0,3).join(','):' 진동')); }
+  chk('05 새 회로 15개 처음 상태: 안정, X 없음', bad.length===0, bad.join(' / ')); }
 process.exit(fail);
