@@ -141,7 +141,7 @@
         // 출력은 그대로인데 클럭/데이터 기억(lastC, lastD)만 바뀌는 경우는 바로 반영한다.
         // (클럭을 1→0으로 내린 뒤 "안정까지"를 눌러도 FF가 0을 기억해야 다음 상승 에지를 놓치지 않는다)
         const r = res[p.id], st = this.st[p.id];
-        if (!this.pending.has(p.id) && r.st && st) for (const k of ['lastC', 'lastD', 'lastDchg']) if (k in r.st && r.st[k] !== st[k]) st[k] = r.st[k];
+        if (!this.pending.has(p.id) && r.st && st) for (const k of ['lastC', 'lastD', 'lastDchg', 'lastEdge', 'e']) if (k in r.st && r.st[k] !== st[k]) st[k] = r.st[k];
       }
     }
 

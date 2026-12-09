@@ -829,9 +829,13 @@
     },
     eval(p, inp) {
       const n = p.n || 2, N = 1 << n, en = p.en ? norm(inp('En')) : V1, out = {};
-      let code = 0, x = false;
-      for (let j = 0; j < n; j++) { const v = norm(inp('w' + j)); if (v === VX) x = true; else code |= v << j; }
-      for (let k = 0; k < N; k++) out['y' + k] = en === V0 ? V0 : (x || en === VX) ? VX : (k === code ? V1 : V0);
+      // 주소 비트 중 X가 있으면: 아는 비트와 어긋나는 출력은 확실히 0, 들어맞을 수 있는 출력만 X
+      const w = []; for (let j = 0; j < n; j++) w.push(norm(inp('w' + j)));
+      for (let k = 0; k < N; k++) {
+        let fit = true, sure = true;
+        for (let j = 0; j < n; j++) { if (w[j] === VX) sure = false; else if (w[j] !== ((k >> j) & 1)) fit = false; }
+        out['y' + k] = en === V0 || !fit ? V0 : (sure && en === V1) ? V1 : VX;
+      }
       return { out };
     }
   });
@@ -847,10 +851,12 @@
       return a;
     },
     eval(p, inp) {
-      let v = 0, x = false;
-      for (let j = 0; j < 4; j++) { const b = norm(inp('w' + j)); if (b === VX) x = true; else v |= b << j; }
+      // X인 입력 비트는 0과 1을 모두 넣어 보고, 세그먼트 값이 모두 같을 때만 그 값
+      const w = []; for (let j = 0; j < 4; j++) w.push(norm(inp('w' + j)));
+      const cand = [];
+      for (let v = 0; v < 16; v++) if (w.every((b, j) => b === VX || b === ((v >> j) & 1))) cand.push(v);
       const out = {};
-      'abcdefg'.split('').forEach((c, k) => { out[c] = x ? VX : +SEG7[v][k]; });
+      'abcdefg'.split('').forEach((c, k) => { out[c] = agree(cand.map(v => +SEG7[v][k])); });
       return { out };
     }
   });

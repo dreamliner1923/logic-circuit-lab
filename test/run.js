@@ -174,4 +174,10 @@ for (const id of ['c05-5.23','c05-5.24']) { const s=mget(id); const n=()=>rd(s,[
 { const ids=['c05-p8','c05-p12','c05-5.12','c05-5.13','c05-p32','c05-p36','c05-5.18','c05-5.22','c05-p51','c05-5.23','c05-5.24','c05-5.27','c05-5.28','c05-5.29','c05-5.68']; const bad=[];
   for(const id of ids){ const s=mget(id); for(let i=0;i<12;i++) s.step(); const xs=Object.entries(s.out).filter(([k,v])=>v===2).map(([k])=>k); if(!s.isStable()||xs.length) bad.push(id+(xs.length?' X:'+xs.slice(0,3).join(','):' 진동')); }
   chk('05 새 회로 15개 처음 상태: 안정, X 없음', bad.length===0, bad.join(' / ')); }
+// ---- Copilot 검토 반영 확인 ----
+{ const s=mget('c04-4.21'); s.setInput('w3',0); s.setInput('w2',0); s.setInput('w1',0); s.st.w0.v=2; s.settleZero(); s.computePending(); s.runToStable();
+  const seg=c=>s.sig('h.'+c); chk('HEX7 000X: b=c=1, g=0, a=X', seg('b')===1&&seg('c')===1&&seg('g')===0&&seg('a')===2, 'abcdefg='+'abcdefg'.split('').map(c=>str(seg(c))).join('')); }
+{ const s=mget('c04-4.15'); s.setInput('En',1); s.setInput('w2',0); s.setInput('w1',1); s.st.w0.v=2; s.settleZero(); s.computePending(); s.runToStable();
+  const y=[0,1,2,3].map(k=>str(s.sig('D0.y'+k))).join('')+[0,1,2,3].map(k=>str(s.sig('D1.y'+k))).join(''); chk('DEC w2w1w0=01X: y2,y3만 X', y==='00XX0000', y); }
+{ const s=mget('c05-p12'); s.setInput('D',0); for(let i=0;i<3;i++) s.step(); s.setInput('Clock',1); s.setInput('D',1); s.step(); chk('p12 Q=D(0)인 에지와 같은 때 D 변경 → hold 위반 X', s.sig('f.Q')===2, str(s.sig('f.Q'))); }
 process.exit(fail);
